@@ -1,0 +1,26 @@
+{
+  "supplierName": "Northstar Studio",
+  "supplierEmail": "billing@northstar.example",
+  "invoiceNumber": "NS-2026-104",
+  "invoiceDate": "2026-10-01",
+  "dueDate": "2026-10-31",
+  "currency": "USD",
+  "lines": [
+    {
+      "description": "Design consultation",
+      "quantity": 2,
+      "unitPrice": 125,
+      "lineTotal": 250
+    },
+    {
+      "description": "Asset preparation",
+      "quantity": 1,
+      "unitPrice": 50,
+      "lineTotal": 50
+    }
+  ],
+  "subtotal": 300,
+  "tax": 30,
+  "discount": 0,
+  "total": 330
+}

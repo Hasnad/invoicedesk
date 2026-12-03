@@ -1,0 +1,23 @@
+@inherits LayoutComponentBase
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="workspace">
+    <aside class="sidebar">
+        <a class="brand" href="/" aria-label="InvoiceDesk overview"><span class="brand-mark">i<span>▰</span></span>InvoiceDesk</a>
+        <button class="mobile-menu button secondary" @onclick="() => menuOpen = !menuOpen" aria-expanded="@menuOpen" aria-controls="workspace-nav">☰ Menu</button>
+        <span class="workspace-label">OPERATIONS WORKSPACE</span>
+        <nav id="workspace-nav" class="@(menuOpen ? "menu-open" : "")" aria-label="Main navigation">
+            <NavLink @onclick="() => menuOpen = false" href="/" Match="NavLinkMatch.All"><span aria-hidden="true">◫</span> Overview</NavLink>
+            <NavLink @onclick="() => menuOpen = false" href="invoices"><span aria-hidden="true">▤</span> Invoices</NavLink>
+            <NavLink @onclick="() => menuOpen = false" href="activity"><span aria-hidden="true">◷</span> Activity</NavLink>
+        </nav>
+        <div class="sidebar-bottom"><span class="demo-pill"><i></i> Demo mode</span><p>Local workspace<br />Synthetic sample documents</p><div class="operator"><span>LO</span><div>Local operator<small>Single-user demo</small></div></div></div>
+    </aside>
+    <div class="main-column">
+        <div class="topbar"><span>Workspace <span class="slash">/</span> Invoice operations</span><span class="topbar-note">No API keys · Fixture-based extraction</span><span class="mobile-demo demo-pill">Demo mode</span></div>
+        <main id="main-content">@Body</main>
+        <footer class="app-footer"><span>InvoiceDesk · Local demo</span><span>Human review. Traceable decisions.</span></footer>
+    </div>
+</div>
+<div id="blazor-error-ui" role="alert">The connection was interrupted. <a href="" class="reload">Reload the workspace</a><button class="dismiss" aria-label="Dismiss error">×</button></div>
+
+@code { private bool menuOpen; }

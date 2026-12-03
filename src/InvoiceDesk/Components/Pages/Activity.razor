@@ -1,0 +1,10 @@
+@page "/activity"
+@inject InvoiceService Service
+<PageTitle>Activity · InvoiceDesk</PageTitle>
+<div class="page-heading"><div><div class="eyebrow">A CLEAR AUDIT TRAIL</div><h1>Activity</h1><p>Intake, corrections, approvals, and CSV downloads. All times in UTC.</p></div><button class="button secondary" @onclick="Load">↻ Refresh activity</button></div>
+<section class="panel">
+@if (items is null) { <div class="loading" role="status">Loading activity…</div> }
+else if (items.Count == 0) { <div class="empty"><h2>No activity yet</h2><p>Upload an invoice to start a traceable review.</p><a href="/invoices">Go to invoices →</a></div> }
+else { <div class="table-scroll"><table><thead><tr><th>Timestamp (UTC)</th><th>Action / result</th><th>Actor</th><th>Revision</th><th>Invoice</th></tr></thead><tbody>@foreach (var a in items) { <tr><td>@a.OccurredUtc.ToString("dd MMM yyyy")<small>@a.OccurredUtc.ToString("HH:mm:ss")</small></td><td><strong>@a.Action</strong><small class="activity-result">@a.Result</small></td><td>@a.Actor</td><td>r@(a.Revision)</td><td><a href="/invoices/@a.InvoiceId">Open invoice →</a></td></tr> }</tbody></table></div><div class="panel-note">Showing the latest @items.Count events (up to 200). CSV download events record a returned snapshot, not an external delivery.</div> }
+</section>
+@code { private List<ActivityEvent>? items; protected override Task OnInitializedAsync() => Load(); private async Task Load() => items = await Service.ActivityAsync(); }

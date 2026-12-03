@@ -1,0 +1,26 @@
+using InvoiceDesk.Data;
+using InvoiceDesk.Features.Extraction;
+using InvoiceDesk.Features.Invoices;
+using Microsoft.EntityFrameworkCore;
+
+namespace InvoiceDesk.Services;
+
+public class DemoSeeder(IDbContextFactory<InvoiceDb> factory, InvoiceService service, DemoExtractor extractor, DataPaths paths)
+{
+    public async Task SeedAsync(CancellationToken ct = default)
+    {
+        foreach (var fixture in (await extractor.FixturesAsync(ct)).Where(x => x.Expected is not null))
+        {
+            await using var db = await factory.CreateDbContextAsync(ct);
+            // Existing records (including edits or reopens) must never be reseeded.
+            if (await db.Invoices.AnyAsync(x => x.FileHash == fixture.Sha256, ct)) continue;
+            await using var file = File.OpenRead(Path.Combine(paths.Samples, fixture.File));
+            var result = await service.UploadAsync(file, fixture.File, "application/pdf", ct);
+            if (fixture.File == "harbor.pdf" && !result.Duplicate)
+            {
+                var detail = (await service.GetAsync(result.Id, ct))!;
+                await service.SaveAsync(result.Id, Draft.From(detail.Revision), detail.Invoice.Version, true, ct);
+            }
+        }
+    }
+}

@@ -1,0 +1,28 @@
+{
+  "checks": [
+    "Fresh seed: four invoices, real styles, populated inbox screenshot",
+    "Search and return-to-inbox preserve filters",
+    "Totals discrepancy blocks approval; correction saves and survives reload",
+    "Approval locks fields; CSV contains corrected revision; download activity visible",
+    "Reopen creates revision 2; revision 1 export remains byte-identical",
+    "Stale browser tab is rejected without losing its unsaved text",
+    "Unsaved navigation confirmation can keep the user on the edited invoice",
+    "Exact Northstar PDF re-upload opens the existing record",
+    "Unknown PDF shows empty manual entry; no invented extraction",
+    "Manual-entry invoice can be completed, calculated, and approved",
+    "Unsupported upload reports useful error; modal supports Escape",
+    "Nine persisted invoices paginate across two pages",
+    "Empty search has a working clear-filters action",
+    "390\u00d7844 inbox, overview, activity, and review fit; menu and form keyboard navigation work",
+    "Activity page displays persisted review and export events"
+  ],
+  "pageErrors": [],
+  "desktop": [
+    1440,
+    900
+  ],
+  "mobile": [
+    390,
+    844
+  ]
+}

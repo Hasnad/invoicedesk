@@ -1,0 +1,20 @@
+{
+  "supplierName": "Cedar Office",
+  "supplierEmail": "hello@cedar.example",
+  "invoiceNumber": "CO-2026-072",
+  "invoiceDate": "2026-10-01",
+  "dueDate": "2026-10-31",
+  "currency": "EUR",
+  "lines": [
+    {
+      "description": "Desk supplies",
+      "quantity": 4,
+      "unitPrice": 12.5,
+      "lineTotal": 50
+    }
+  ],
+  "subtotal": 50,
+  "tax": 10,
+  "discount": 0,
+  "total": 65
+}

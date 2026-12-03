@@ -1,0 +1,20 @@
+{
+  "supplierName": "Harbor Services",
+  "supplierEmail": "accounts@harbor.example",
+  "invoiceNumber": "HS-2026-018",
+  "invoiceDate": "2026-10-01",
+  "dueDate": "2026-10-31",
+  "currency": "BDT",
+  "lines": [
+    {
+      "description": "Workspace maintenance",
+      "quantity": 3,
+      "unitPrice": 1500,
+      "lineTotal": 4500
+    }
+  ],
+  "subtotal": 4500,
+  "tax": 225,
+  "discount": 100,
+  "total": 4625
+}

@@ -2,7 +2,7 @@
 
 ## What you have
 
-A planning pack for InvoiceDesk. There is no application code yet. Suggested repository name: `invoicedesk`. This name is a working title, not a verified unique brand.
+InvoiceDesk M1 has now been implemented locally. Read `README.md`, `TASKS.md`, and `docs/VERIFICATION.md` for actual run commands and evidence. GitHub repository creation/push was blocked by HTTP 401 credentials; the source archive is ready to place in a repository root. Suggested repository name: `invoicedesk`. This name is a working title, not a verified unique brand.
 
 ## Set up the repository
 
@@ -13,7 +13,7 @@ A planning pack for InvoiceDesk. There is no application code yet. Suggested rep
 
 Do not add real API credentials, client invoices, or workflow exports. M1 needs no provider account.
 
-## First-task prompt
+## Original M1 scope prompt (already implemented)
 
 ```text
 Build milestone M1 of InvoiceDesk in this repository.

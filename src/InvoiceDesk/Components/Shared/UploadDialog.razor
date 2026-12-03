@@ -1,0 +1,49 @@
+@inject InvoiceService Service
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@if (Open)
+{
+    <dialog @ref="dialog" class="upload-dialog" aria-labelledby="upload-title">
+        <div class="section-head"><h2 id="upload-title">Upload an invoice</h2><button class="icon-button" @onclick="Close" disabled="@busy" aria-label="Close upload" data-close-dialog>×</button></div>
+        <p>PDF only · up to 10 MiB · up to 10 pages</p>
+        <div class="notice info">Demo extraction recognizes packaged samples only. Other PDFs require manual entry. No document leaves this application.</div>
+        <label class="dropzone"><span class="upload-symbol" aria-hidden="true">↑</span><strong>Choose a PDF invoice</strong><span>Synthetic or trusted local documents</span><InputFile OnChange="Upload" accept="application/pdf,.pdf" disabled="@busy" /></label>
+        @if (busy) { <p role="status">Validating and loading your PDF… <progress max="100" value="@progress"></progress></p> }
+        @if (error is not null) { <div class="notice error" role="alert">@error</div> }
+        <div class="dialog-footer"><a href="/samples/northstar.pdf" download data-enhance-nav="false">Download sample invoice ↗</a><button class="button secondary" @onclick="Close" disabled="@busy">Cancel</button></div>
+    </dialog>
+}
+@code {
+    [Parameter] public bool Open { get; set; }
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+    private ElementReference dialog;
+    private bool shown;
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Open && !shown) { shown = true; await JS.InvokeVoidAsync("invoiceDesk.openDialog", dialog); }
+        if (!Open) shown = false;
+    }
+    private bool busy;
+    private int progress;
+    private string? error;
+    private async Task Close() { error = null; await OpenChanged.InvokeAsync(false); }
+    private async Task Upload(InputFileChangeEventArgs args)
+    {
+        error = null; busy = true; progress = 10;
+        try
+        {
+            var file = args.File;
+            if (file.Size > InvoiceService.UploadLimit) throw new InvoiceException("The PDF exceeds the 10 MiB limit.");
+            await using var stream = file.OpenReadStream(InvoiceService.UploadLimit);
+            progress = 35;
+            var result = await Service.UploadAsync(stream, file.Name, file.ContentType);
+            progress = 100;
+            await OpenChanged.InvokeAsync(false);
+            Nav.NavigateTo($"/invoices/{result.Id}?duplicate={result.Duplicate.ToString().ToLowerInvariant()}");
+        }
+        catch (InvoiceException ex) { error = ex.Message; }
+        catch (IOException) { error = "The upload could not be read. Please choose the PDF again."; }
+        catch (Exception) { error = "The upload could not be saved. Try again; your existing invoices are unchanged."; }
+        finally { busy = false; }
+    }
+}

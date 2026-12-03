@@ -1,0 +1,61 @@
+@page "/invoices"
+@inject InvoiceService Service
+@inject NavigationManager Nav
+<PageTitle>Invoices · InvoiceDesk</PageTitle>
+<div class="page-heading"><div><div class="eyebrow">INTAKE &amp; REVIEW</div><h1>Invoices <span class="title-count">@(invoices?.Count ?? 0)</span></h1><p>Your documents, review decisions, and exports in one place.</p></div><div class="actions"><a class="button secondary" href="/samples/northstar.pdf" download data-enhance-nav="false">↓ Download sample</a><button class="button primary" @onclick="() => upload = true">＋ Upload invoice</button></div></div>
+@if (invoices is null) { <div class="panel loading" role="status">Loading invoices…</div> }
+else
+{
+    var drafts = invoices.Count(i => Current(i).State == "Draft");
+    <div class="summary-strip"><span><i class="dot warning-dot"></i><strong>@drafts</strong> awaiting review</span><span><i class="dot error-dot"></i><strong>@invoices.Count(i => Current(i).State == "Draft" && Money.Validate(Draft.From(Current(i))).Count > 0)</strong> need attention</span><span><i class="dot success-dot"></i><strong>@(invoices.Count - drafts)</strong> approved</span><span class="summary-tail">PDF intake · Demo extraction</span></div>
+    @if (hint) { <div class="hint"><span><strong>Start with a review.</strong> Open an invoice to review extracted fields.</span><button class="icon-button" @onclick="() => hint = false" aria-label="Dismiss review hint">×</button></div> }
+    <section class="panel inbox-panel">
+        <form class="filter-toolbar" method="get" action="/invoices">
+            <label class="search-field"><span class="sr-only">Search supplier or invoice number</span><span aria-hidden="true">⌕</span><input name="q" value="@Q" placeholder="Search supplier or invoice number…" /></label>
+            <label><span class="sr-only">Review state</span><select name="state" value="@State"><option value="">All states</option><option value="Draft">Needs review</option><option value="Attention">Needs attention</option><option value="Approved">Approved</option></select></label>
+            <label><span class="sr-only">Currency</span><select name="currency" value="@Currency"><option value="">All currencies</option>@foreach (var currencyCode in Money.Currencies) { <option value="@currencyCode">@currencyCode</option> }</select></label>
+            <label><span class="sr-only">Received date sort</span><select name="sort" value="@Sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+            <button class="button secondary" type="submit">Apply filters</button>
+        </form>
+        @if (filtered.Count == 0) { <div class="empty"><span class="empty-icon" aria-hidden="true">▤</span><h2>@(invoices.Count == 0 ? "Your inbox is ready" : "No matching invoices")</h2><p>@(invoices.Count == 0 ? "Upload a synthetic PDF to start reviewing." : "Try a different supplier, state, or currency.")</p><a class="button secondary" href="/invoices">Clear filters</a></div> }
+        else
+        {
+            <div class="table-scroll"><table><thead><tr><th>Supplier / invoice</th><th>Received <span aria-hidden="true">↓</span></th><th class="numeric">Total</th><th>State</th><th>Issues</th><th><span class="sr-only">Review</span></th></tr></thead><tbody>
+            @foreach (var invoice in filtered.Skip((page - 1) * PageSize).Take(PageSize))
+            {
+                var r = Current(invoice); var count = Money.Validate(Draft.From(r)).Count;
+                <tr><td><a class="supplier-cell" href="@ReviewUrl(invoice.Id)"><span class="document-icon" aria-hidden="true">▤</span><span><strong>@(r.SupplierName.Length > 0 ? r.SupplierName : "Supplier missing")</strong><small>@(r.InvoiceNumber.Length > 0 ? r.InvoiceNumber : "Manual entry required")</small></span></a></td><td><time>@invoice.ReceivedUtc.ToString("dd MMM yyyy")<small>@invoice.ReceivedUtc.ToString("HH:mm") UTC</small></time></td><td class="numeric"><strong>@r.Total.ToString("N2")</strong><small>@(r.Currency.Length > 0 ? r.Currency : "Currency required")</small></td><td><StatusBadge Approved="@(r.State == "Approved")" Issues="count" /></td><td>@if (count > 0) { <span class="issue-count">! @count</span> } else { <span class="clean-mark" aria-label="No validation issues">✓</span> }</td><td><a class="review-link" href="@ReviewUrl(invoice.Id)" aria-label="Review @(r.InvoiceNumber.Length > 0 ? r.InvoiceNumber : invoice.OriginalName)">Review →</a></td></tr>
+            }
+            </tbody></table></div>
+            <div class="pagination"><span>Showing @((page - 1) * PageSize + 1)–@Math.Min(page * PageSize, filtered.Count) of @filtered.Count invoices</span><div><a class="button secondary @(page == 1 ? "disabled-link" : "")" aria-disabled="@(page == 1)" href="@PageUrl(Math.Max(1, page - 1))">← Previous</a><span>Page @(page) of @pages</span><a class="button secondary @(page == pages ? "disabled-link" : "")" aria-disabled="@(page == pages)" href="@PageUrl(Math.Min(pages, page + 1))">Next →</a></div></div>
+        }
+    </section>
+    <p class="footnote">Candidate fields are simulated for packaged samples. Approval always requires human review.</p>
+}
+<UploadDialog @bind-Open="upload" />
+@code {
+    [SupplyParameterFromQuery(Name = "q")] public string? Q { get; set; }
+    [SupplyParameterFromQuery(Name = "state")] public string? State { get; set; }
+    [SupplyParameterFromQuery(Name = "currency")] public string? Currency { get; set; }
+    [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
+    [SupplyParameterFromQuery(Name = "p")] public int? P { get; set; }
+    private List<Invoice>? invoices;
+    private List<Invoice> filtered = [];
+    private const int PageSize = 8;
+    private int page = 1, pages = 1;
+    private bool upload, hint = true;
+    protected override async Task OnParametersSetAsync()
+    {
+        invoices = await Service.ListAsync();
+        IEnumerable<Invoice> query = invoices;
+        if (!string.IsNullOrWhiteSpace(Q)) query = query.Where(i => Current(i).SupplierName.Contains(Q, StringComparison.OrdinalIgnoreCase) || Current(i).InvoiceNumber.Contains(Q, StringComparison.OrdinalIgnoreCase));
+        if (State == "Attention") query = query.Where(i => Current(i).State == "Draft" && Money.Validate(Draft.From(Current(i))).Count > 0);
+        else if (State is "Draft" or "Approved") query = query.Where(i => Current(i).State == State);
+        if (!string.IsNullOrEmpty(Currency)) query = query.Where(i => Current(i).Currency == Currency);
+        filtered = (Sort == "oldest" ? query.OrderBy(i => i.ReceivedUtc) : query.OrderByDescending(i => i.ReceivedUtc)).ToList();
+        pages = Math.Max(1, (int)Math.Ceiling(filtered.Count / (decimal)PageSize)); page = Math.Clamp(P ?? 1, 1, pages);
+    }
+    private static InvoiceRevision Current(Invoice i) => i.Revisions.Single(r => r.Number == i.CurrentRevision);
+    private string ReviewUrl(Guid id) => $"/invoices/{id}?returnTo={Uri.EscapeDataString("/" + Nav.ToBaseRelativePath(Nav.Uri))}";
+    private string PageUrl(int p) => Nav.GetUriWithQueryParameter("p", p);
+}

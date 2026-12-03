@@ -1,0 +1,27 @@
+[
+  {
+    "file": "northstar.pdf",
+    "sha256": "2accc59af16a63f2fbce7db0ad6990328c99e81950c0d8494e563918c1d676c9",
+    "expected": "expected/northstar.json"
+  },
+  {
+    "file": "harbor.pdf",
+    "sha256": "cfd917098b46a3b4ad5aab89b7738b48b14dfeca975ce421fd3af9c05fb88f46",
+    "expected": "expected/harbor.json"
+  },
+  {
+    "file": "cedar.pdf",
+    "sha256": "8a14f0a935bbe6b37a7185e4f261189e4a81064c36852736517e5a6bca7ebe73",
+    "expected": "expected/cedar.json"
+  },
+  {
+    "file": "missing-supplier.pdf",
+    "sha256": "688c785bbd27dc35ab6615a82c7f103e99b5c8ab636b7bffc328c63025a0f07f",
+    "expected": "expected/missing-supplier.json"
+  },
+  {
+    "file": "unknown.pdf",
+    "sha256": "ad18351a3fe3c11a2d8266b0407f8e007ccc1411ec6f186a812206dc1ef918ed",
+    "expected": null
+  }
+]

@@ -1,0 +1,20 @@
+{
+  "supplierName": "",
+  "supplierEmail": "",
+  "invoiceNumber": "MS-2026-009",
+  "invoiceDate": "2026-10-01",
+  "dueDate": "2026-10-31",
+  "currency": "GBP",
+  "lines": [
+    {
+      "description": "Equipment servicing",
+      "quantity": 1,
+      "unitPrice": 80,
+      "lineTotal": 80
+    }
+  ],
+  "subtotal": 80,
+  "tax": 0,
+  "discount": 0,
+  "total": 80
+}

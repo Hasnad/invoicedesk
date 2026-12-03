@@ -1,0 +1,2 @@
+<span class="badge @(Approved ? "success" : Issues > 0 ? "warning" : "neutral")">@(Approved ? "Approved" : Issues > 0 ? "Needs attention" : "Needs review")</span>
+@code { [Parameter] public bool Approved { get; set; } [Parameter] public int Issues { get; set; } }

@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/App_Data/
+**/TestResults/
+.vs/
+.idea/
+*.user
+*.db*
+__pycache__/

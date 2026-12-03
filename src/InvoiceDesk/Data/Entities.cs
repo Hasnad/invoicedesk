@@ -1,0 +1,66 @@
+namespace InvoiceDesk.Data;
+
+public class Invoice
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string FileHash { get; set; } = "";
+    public string StoredKey { get; set; } = "";
+    public string OriginalName { get; set; } = "";
+    public DateTime ReceivedUtc { get; set; } = DateTime.UtcNow;
+    public string ExtractionState { get; set; } = "NeedsReview";
+    public string ExtractionKind { get; set; } = "Manual entry";
+    public int PageCount { get; set; }
+    public int CurrentRevision { get; set; } = 1;
+    public string Version { get; set; } = Guid.NewGuid().ToString("N");
+    public List<InvoiceRevision> Revisions { get; set; } = [];
+}
+
+public class InvoiceRevision
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid InvoiceId { get; set; }
+    public int Number { get; set; } = 1;
+    public string State { get; set; } = "Draft";
+    public string SupplierName { get; set; } = "";
+    public string SupplierEmail { get; set; } = "";
+    public string InvoiceNumber { get; set; } = "";
+    public DateOnly? InvoiceDate { get; set; }
+    public DateOnly? DueDate { get; set; }
+    public string Currency { get; set; } = "";
+    public decimal Subtotal { get; set; }
+    public decimal Tax { get; set; }
+    public decimal Discount { get; set; }
+    public decimal Total { get; set; }
+    public DateTime? ApprovedUtc { get; set; }
+    public List<InvoiceLine> Lines { get; set; } = [];
+}
+
+public class InvoiceLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid RevisionId { get; set; }
+    public int Position { get; set; }
+    public string Description { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+    public decimal LineTotal { get; set; }
+}
+
+public class ActivityEvent
+{
+    public long Id { get; set; }
+    public Guid InvoiceId { get; set; }
+    public int Revision { get; set; }
+    public string Actor { get; set; } = "Local operator";
+    public string Action { get; set; } = "";
+    public string Result { get; set; } = "";
+    public DateTime OccurredUtc { get; set; } = DateTime.UtcNow;
+}
+
+public class CsvSnapshot
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid RevisionId { get; set; }
+    public string Content { get; set; } = "";
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+}

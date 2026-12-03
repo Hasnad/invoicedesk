@@ -1,0 +1,44 @@
+@page "/"
+@inject InvoiceService Service
+<PageTitle>Overview · InvoiceDesk</PageTitle>
+<div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE AT A GLANCE</div><h1>Overview</h1><p>Keep invoice review moving, from intake to approved export.</p></div><button class="button primary" @onclick="() => upload = true">＋ Upload invoice</button></div>
+@if (invoices is null) { <div class="panel loading" role="status">Loading your workspace…</div> }
+else
+{
+    var revisions = invoices.Select(Current).ToList();
+    var pending = revisions.Where(x => x.State == "Draft").ToList();
+    <div class="metrics">
+        <div class="metric"><span>Total invoices</span><strong>@invoices.Count</strong><small>Stored in this local workspace</small></div>
+        <div class="metric"><span>Awaiting review <i class="dot warning-dot"></i></span><strong>@pending.Count</strong><small>Ready for a human decision</small></div>
+        <div class="metric"><span>Needs attention <i class="dot error-dot"></i></span><strong>@pending.Count(x => Money.Validate(Draft.From(x)).Count > 0)</strong><small>Missing fields or totals issues</small></div>
+        <div class="metric"><span>Approved <i class="dot success-dot"></i></span><strong>@revisions.Count(x => x.State == "Approved")</strong><small>Locked and ready for CSV</small></div>
+    </div>
+    <div class="overview-grid">
+        <section class="panel"><div class="section-head"><div><h2>Review queue</h2><p>A little attention goes a long way.</p></div><a href="/invoices?state=Draft">View all →</a></div>
+            @if (pending.Count == 0) { <div class="empty"><h3>All caught up</h3><p>Upload a PDF to start a new review.</p></div> }
+            @foreach (var invoice in invoices.Where(i => Current(i).State == "Draft").Take(5))
+            {
+                var r = Current(invoice); var issues = Money.Validate(Draft.From(r));
+                <a class="queue-row" href="/invoices/@invoice.Id"><span class="document-icon" aria-hidden="true">▤</span><div class="queue-name"><strong>@(r.SupplierName.Length > 0 ? r.SupplierName : "Supplier missing")</strong><small>@(r.InvoiceNumber.Length > 0 ? r.InvoiceNumber : "Manual entry")</small></div><div class="queue-amount"><strong>@r.Currency @r.Total.ToString("N2")</strong><StatusBadge Issues="issues.Count" /></div><span aria-hidden="true">›</span></a>
+            }
+        </section>
+        <section class="panel"><div class="section-head"><div><h2>Approved by currency</h2><p>Separate currencies. Clear totals.</p></div></div>
+            @if (!revisions.Any(x => x.State == "Approved")) { <div class="empty">No approved totals yet.</div> }
+            @foreach (var group in revisions.Where(x => x.State == "Approved").GroupBy(x => x.Currency))
+            { <div class="currency-row"><span class="currency-icon">@group.Key</span><div><strong>@group.Sum(x => x.Total).ToString("N2")</strong><small>@group.Count() approved invoice(s)</small></div></div> }
+            <div class="panel-note">Amounts reflect current approved revisions. No foreign-exchange conversion is applied.</div>
+        </section>
+    </div>
+    <section class="panel"><div class="section-head"><div><h2>Recent activity</h2><p>Every review decision has a trail.</p></div><a href="/activity">View activity →</a></div>
+        @foreach (var item in activity.Take(5)) { <div class="activity-row"><span class="activity-symbol" aria-hidden="true">✓</span><div><a href="/invoices/@item.InvoiceId">@item.Action</a><small>@item.Result</small></div><time>@item.OccurredUtc.ToString("dd MMM, HH:mm") UTC</time></div> }
+    </section>
+    <div class="demo-explainer"><strong>A transparent demo, end to end.</strong><span>Packaged PDFs return known candidate fields. Other PDFs require manual entry. You make the approval decision.</span><a href="/samples/northstar.pdf" download data-enhance-nav="false">Try a sample ↗</a></div>
+}
+<UploadDialog @bind-Open="upload" />
+@code {
+    private List<Invoice>? invoices;
+    private List<ActivityEvent> activity = [];
+    private bool upload;
+    protected override async Task OnInitializedAsync() { invoices = await Service.ListAsync(); activity = await Service.ActivityAsync(); }
+    private static InvoiceRevision Current(Invoice i) => i.Revisions.Single(r => r.Number == i.CurrentRevision);
+}

@@ -1,23 +1,23 @@
 # Implementation milestones
 
-All boxes are intentionally unchecked. Complete only after checking the running behavior and recording verification evidence.
+M1 boxes were checked after running behavior and verification evidence were recorded. Later milestones remain unimplemented.
 
 ## M1 — Complete local demo workflow
 
 Goal: a reviewer can upload a known sample, inspect and correct fields, approve, and export without an account or API key.
 
-- [ ] Scaffold one .NET 10 Blazor application and one test project; pin compatible packages and SDK policy.
-- [ ] Add EF Core SQLite model, migrations, and a documented migration command.
-- [ ] Create original synthetic PDF fixtures, expected extraction JSON, and a hash manifest. Generate assets locally or check them into samples; do not use real invoices.
-- [ ] Seed review, approved, and discrepancy examples idempotently; do not overwrite user edits on startup.
-- [ ] Implement the shell, inbox, search/filter/pagination, and responsive review screen.
-- [ ] Accept PDFs with file validation and storage outside the web root.
-- [ ] Implement fixture extraction and explicit manual entry for unknown documents.
-- [ ] Persist draft fields and line-item edits; validate totals and dates.
-- [ ] Implement approval with concurrency checks, immutable approved revision, CSV download, and activity events.
-- [ ] Add tests for rounding, approval rejection, duplicate upload, stale edits, immutable export, and CSV injection handling.
-- [ ] Run restore/build/tests and the complete sample workflow; verify mobile layout and keyboard access.
-- [ ] Update README with verified setup and actual screenshots if browser tooling is available; otherwise record that screenshot verification remains blocked.
+- [x] Scaffold one .NET 10 Blazor application and one test project; pin compatible packages and SDK policy.
+- [x] Add EF Core SQLite model, migrations, and a documented migration command.
+- [x] Create original synthetic PDF fixtures, expected extraction JSON, and a hash manifest. Generate assets locally or check them into samples; do not use real invoices.
+- [x] Seed review, approved, and discrepancy examples idempotently; do not overwrite user edits on startup.
+- [x] Implement the shell, inbox, search/filter/pagination, and responsive review screen.
+- [x] Accept PDFs with file validation and storage outside the web root.
+- [x] Implement fixture extraction and explicit manual entry for unknown documents.
+- [x] Persist draft fields and line-item edits; validate totals and dates.
+- [x] Implement approval with concurrency checks, immutable approved revision, CSV download, and activity events.
+- [x] Add tests for rounding, approval rejection, duplicate upload, stale edits, immutable export, and CSV injection handling.
+- [x] Run restore/build/tests and the complete sample workflow; verify mobile layout and keyboard access.
+- [x] Update README with verified setup and actual screenshots if browser tooling is available; otherwise record that screenshot verification remains blocked.
 
 Stop after M1 and report remaining work. Public deployment is not part of M1.
 
@@ -52,3 +52,12 @@ Stop after M1 and report remaining work. Public deployment is not part of M1.
 ## Evidence log
 
 After each milestone append: date, relevant commit if available, changed behavior, commands/results, UI checks, blocked checks, and remaining limitations. Never insert invented execution output.
+
+
+### 2026-12-04 — M1 local demo
+
+Implemented the one-app/one-test-project Blazor workspace, original synthetic PDFs/hash manifest, migrated SQLite persistence, validated PDF intake, fixture/manual extraction, responsive inbox/review/overview/activity, editable drafts, transactional approval/version checks, immutable CSV snapshots, and reopen revisions. No later milestone was implemented.
+
+Evidence: [verification report](docs/VERIFICATION.md), [engineering decisions](docs/ENGINEERING.md), [browser results](docs/ui-results.json), and [actual screens](docs/screenshots/inbox-desktop.png). Release build: 0 warnings/errors. Automated suite: 30 passed. Browser walkthrough: 15 groups passed at 1440×900 and 390×844, plus dialog-focus and endpoint checks. Migration applied; no pending model changes; all fixture hashes verified. README contains run, migration, seed, test, and optional browser commands.
+
+GitHub creation/push is blocked: authenticated API check returned HTTP 401 Bad credentials. Source and review artifacts are local; no deployment or PR was created. Current M1 limitations and M2 scope remain documented. This entry is included in the M1 implementation commit; see Git history for its hash.

@@ -1,0 +1,123 @@
+@page "/invoices/{Id:guid}"
+@inject InvoiceService Service
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+<PageTitle>Review invoice · InvoiceDesk</PageTitle>
+<NavigationLock ConfirmExternalNavigation="dirty" OnBeforeInternalNavigation="BeforeNavigate" />
+@if (loading) { <div class="panel loading" role="status">Loading invoice…</div> }
+else if (detail is null || draft is null) { <div class="panel empty"><h1>Invoice not found</h1><p>This invoice is not in the local workspace.</p><a href="/invoices">Return to invoices</a></div> }
+else
+{
+    var approved = detail.Revision.State == "Approved";
+    <a class="back-link" href="@BackUrl">← Back to invoices</a>
+    <div class="page-heading review-heading"><div><div class="eyebrow">INVOICE REVIEW · REVISION @detail.Revision.Number</div><h1>@(draft.InvoiceNumber.Length > 0 ? draft.InvoiceNumber : "New invoice") <StatusBadge Approved="approved" Issues="issues.Count" /></h1><p>@(draft.SupplierName.Length > 0 ? draft.SupplierName : "Supplier not yet entered") <span class="slash">/</span> Received @detail.Invoice.ReceivedUtc.ToString("dd MMM yyyy, HH:mm") UTC</p></div><a class="button secondary" href="/documents/@Id" target="_blank" rel="noopener" data-enhance-nav="false">Open original ↗</a></div>
+    <div class="notice @(detail.Invoice.ExtractionKind.StartsWith("Manual") ? "warning" : "info") extraction-note"><span aria-hidden="true">ⓘ</span><div><strong>@detail.Invoice.ExtractionKind</strong><span>@(detail.Invoice.ExtractionKind.StartsWith("Manual") ? "No fields were extracted. Enter the document details below; approval still requires all checks." : "Fields come from the packaged fixture, not AI. Compare them with the document before approving.")</span></div></div>
+    @if (Duplicate == true) { <div class="notice info">Identical PDF found. Opened the existing invoice without creating another record.</div> }
+    @if (message is not null) { <div class="notice @(failed ? "error" : "success-note")" role="@(failed ? "alert" : "status")">@message @if (conflict) { <button class="text-button" @onclick="ReloadLatest">Reload latest version</button> }</div> }
+    <div class="review-grid">
+        <section class="panel document-panel"><div class="document-toolbar"><span class="document-icon" aria-hidden="true">▤</span><div><strong>Source document</strong><small>@detail.Invoice.OriginalName</small></div><span>@detail.Invoice.PageCount page(s)</span></div><iframe class="pdf-view" title="Original invoice PDF" src="@($"/documents/{Id}#toolbar=0&view=FitH")"></iframe><div class="document-caption">Original PDF · <a href="/documents/@Id" target="_blank" rel="noopener" data-enhance-nav="false">Open in PDF viewer ↗</a><span>Sample documents are fictional and not payable.</span></div></section>
+        <div class="review-form-column">
+            <section class="panel review-form-panel">
+                <div class="section-head"><div><h2>@(approved ? "Approved details" : "Review details")</h2><p>@(approved ? "This revision is locked. Reopen to make changes." : "Check the source and correct candidate fields.")</p></div><span class="revision-tag">r@(detail.Revision.Number)</span></div>
+                @if (issues.Count > 0) { <div class="validation-summary" role="status"><strong>! @issues.Count issue(s) to resolve</strong><span>Approval is blocked until every check passes.</span><ul>@foreach (var issue in issues) { <li><a href="#@issue.Field.Replace("[", "-").Replace("]", "").Replace(".", "-")">@issue.Message</a></li> }</ul></div> }
+                else { <div class="validation-ok">✓ All arithmetic and required-field checks pass.</div> }
+                <EditForm @key="editContext" EditContext="editContext" OnSubmit="SaveDraft" FormName="invoice-review">
+                    <fieldset disabled="@(approved || busy)">
+                        <div class="form-section"><h3><span>01</span> Supplier</h3><div class="form-field"><label for="SupplierName">Supplier name <span class="required">*</span></label><InputText id="SupplierName" @bind-Value="draft.SupplierName" class="@FieldClass("SupplierName")" />@FieldIssue("SupplierName")</div><div class="form-field"><label for="SupplierEmail">Supplier email <span class="optional">optional</span></label><InputText id="SupplierEmail" @bind-Value="draft.SupplierEmail" class="@FieldClass("SupplierEmail")" />@FieldIssue("SupplierEmail")</div></div>
+                        <div class="form-section"><h3><span>02</span> Invoice details</h3><div class="two-col"><div class="form-field"><label for="InvoiceNumber">Invoice number <span class="required">*</span></label><InputText id="InvoiceNumber" @bind-Value="draft.InvoiceNumber" class="@FieldClass("InvoiceNumber")" />@FieldIssue("InvoiceNumber")</div><div class="form-field"><label for="Currency">Currency <span class="required">*</span></label><InputSelect id="Currency" @bind-Value="draft.Currency" class="@FieldClass("Currency")"><option value="">Select currency</option>@foreach (var currencyCode in Money.Currencies) { <option value="@currencyCode">@currencyCode</option> }</InputSelect>@FieldIssue("Currency")</div><div class="form-field"><label for="InvoiceDate">Invoice date <span class="required">*</span></label><InputDate id="InvoiceDate" @bind-Value="draft.InvoiceDate" class="@FieldClass("InvoiceDate")" />@FieldIssue("InvoiceDate")</div><div class="form-field"><label for="DueDate">Due date <span class="optional">optional</span></label><InputDate id="DueDate" @bind-Value="draft.DueDate" class="@FieldClass("DueDate")" />@FieldIssue("DueDate")</div></div></div>
+                        <div class="form-section"><div class="section-head compact"><h3><span>03</span> Line items</h3><button class="text-button" type="button" @onclick="AddLine" disabled="@(draft.Lines.Count >= 100)">＋ Add line</button></div>@FieldIssue("Lines")
+                            @for (var i = 0; i < draft.Lines.Count; i++)
+                            {
+                                var index = i; var line = draft.Lines[i];
+                                <div class="line-item" @key="line"><div class="line-item-head"><span>LINE @(i + 1)</span><button class="icon-button" type="button" @onclick="() => RemoveLine(index)" aria-label="Remove line @(i + 1)">×</button></div><div class="form-field"><label for="@($"Lines-{i}-Description")">Description</label><InputText id="@($"Lines-{i}-Description")" @bind-Value="line.Description" class="@FieldClass($"Lines[{i}].Description")" />@FieldIssue($"Lines[{i}].Description")</div><div class="line-numbers"><div class="form-field"><label for="@($"Lines-{i}-Quantity")">Quantity</label><InputNumber id="@($"Lines-{i}-Quantity")" @bind-Value="line.Quantity" step="0.0001" class="@FieldClass($"Lines[{i}].Quantity")" />@FieldIssue($"Lines[{i}].Quantity")</div><div class="form-field"><label for="@($"Lines-{i}-UnitPrice")">Unit price</label><InputNumber id="@($"Lines-{i}-UnitPrice")" @bind-Value="line.UnitPrice" step="0.0001" class="@FieldClass($"Lines[{i}].UnitPrice")" />@FieldIssue($"Lines[{i}].UnitPrice")</div><div class="form-field"><label for="@($"Lines-{i}-LineTotal")">Line total</label><InputNumber id="@($"Lines-{i}-LineTotal")" @bind-Value="line.LineTotal" step="0.01" class="@FieldClass($"Lines[{i}].LineTotal")" />@FieldIssue($"Lines[{i}].LineTotal")</div></div></div>
+                            }
+                        </div>
+                        <div class="form-section totals-section"><div class="section-head compact"><h3><span>04</span> Totals <small>@draft.Currency</small></h3><button class="text-button" type="button" @onclick="Calculate">Use calculated totals</button></div>
+                            @foreach (var field in new[] { "Subtotal", "Tax", "Discount", "Total" })
+                            {
+                                <div class="total-row @(field == "Total" ? "grand-total" : "")"><label for="@field">@field</label><div>@switch (field) { case "Subtotal": <InputNumber id="Subtotal" @bind-Value="draft.Subtotal" step="0.01" class="@FieldClass(field)" /> break; case "Tax": <InputNumber id="Tax" @bind-Value="draft.Tax" step="0.01" class="@FieldClass(field)" /> break; case "Discount": <InputNumber id="Discount" @bind-Value="draft.Discount" step="0.01" class="@FieldClass(field)" /> break; default: <InputNumber id="Total" @bind-Value="draft.Total" step="0.01" class="@FieldClass(field)" /> break; }@FieldIssue(field)</div></div>
+                            }
+                            <p class="field-help">Tax and discount are amounts, not rates. Each line is rounded to 2 decimals, midpoint away from zero.</p>
+                        </div>
+                    </fieldset>
+                    <ValidationSummary />
+                    @if (!approved) { <div class="review-actions"><span class="save-state"><i class="dot @(dirty ? "warning-dot" : "success-dot")"></i>@(busy ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved")</span><div><button class="button secondary" type="submit" disabled="@busy">Save draft</button><button class="button primary" type="button" @onclick="Approve" disabled="@busy">✓ Approve invoice</button></div></div> }
+                </EditForm>
+                @if (approved) { <div class="approved-actions"><span class="clean-mark">✓ Approved @detail.Revision.ApprovedUtc?.ToString("dd MMM, HH:mm") UTC</span><div class="actions"><button class="button primary" @onclick="() => Download(detail.Revision.Number)" disabled="@busy">↓ Download CSV</button><button class="button secondary" @onclick="Reopen" disabled="@busy">Reopen as new revision</button></div></div> }
+            </section>
+        </div>
+    </div>
+    <div class="review-bottom-grid"><section class="panel"><div class="section-head"><div><h2>Revision &amp; export history</h2><p>Approved snapshots stay unchanged after reopening.</p></div></div>@foreach (var revision in detail.Revisions.OrderByDescending(x => x.Number)) { <div class="revision-row"><div><strong>Revision @revision.Number</strong><small>@revision.State · @revision.Currency @revision.Total.ToString("N2")</small></div>@if (revision.State == "Approved") { <button class="text-button" @onclick="() => Download(revision.Number)" disabled="@busy">Download CSV r@(revision.Number) ↓</button> } else { <span class="badge neutral">Draft · no export yet</span> }</div> }</section>
+    <section class="panel"><div class="section-head"><div><h2>Invoice activity</h2><p>Operator actions · UTC</p></div><button class="text-button" @onclick="RefreshActivity">Refresh</button></div>@foreach (var a in detail.Activity.Take(6)) { <div class="activity-row"><span class="activity-symbol" aria-hidden="true">✓</span><div><strong>@a.Action <span class="optional">r@(a.Revision)</span></strong><small>@a.Result</small></div><time>@a.OccurredUtc.ToString("HH:mm:ss")</time></div> }</section></div>
+}
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "returnTo")] public string? ReturnTo { get; set; }
+    [SupplyParameterFromQuery(Name = "duplicate")] public bool? Duplicate { get; set; }
+    private InvoiceDetail? detail;
+    private Draft? draft;
+    private EditContext? editContext;
+    private List<Issue> issues = [];
+    private bool loading = true, dirty, busy, failed, conflict;
+    private string? message;
+    private string BackUrl => ReturnTo is not null && (ReturnTo == "/invoices" || ReturnTo.StartsWith("/invoices?", StringComparison.Ordinal)) ? ReturnTo : "/invoices";
+    protected override async Task OnParametersSetAsync() { loading = true; await Load(); loading = false; }
+    private async Task Load()
+    {
+        detail = await Service.GetAsync(Id);
+        if (detail is null) return;
+        draft = Draft.From(detail.Revision); editContext = new EditContext(draft);
+        editContext.OnFieldChanged += (_, _) => { dirty = true; Validate(); };
+        Validate(); dirty = false;
+    }
+    private void Validate() => issues = draft is null ? [] : Money.Validate(draft);
+    private string FieldClass(string field) => issues.Any(x => x.Field == field) ? "field-invalid" : "";
+    private RenderFragment FieldIssue(string field) => b => { var text = string.Join(" ", issues.Where(x => x.Field == field).Select(x => x.Message)); if (text.Length > 0) { b.OpenElement(0, "span"); b.AddAttribute(1, "class", "field-error"); b.AddContent(2, text); b.CloseElement(); } };
+    private void AddLine() { draft!.Lines.Add(new DraftLine { Quantity = 1 }); dirty = true; Validate(); }
+    private void RemoveLine(int index) { draft!.Lines.RemoveAt(index); dirty = true; Validate(); }
+    private void Calculate()
+    {
+        try
+        {
+            Money.RequireStorable(draft!);
+            foreach (var l in draft!.Lines) l.LineTotal = Money.Round(checked(l.Quantity * l.UnitPrice));
+            draft.Subtotal = draft.Lines.Sum(x => x.LineTotal); draft.Total = draft.Subtotal + draft.Tax - draft.Discount;
+            dirty = true; Validate(); message = "Calculated line totals, subtotal, and total. Check them against the PDF before saving."; failed = false;
+        }
+        catch (InvoiceException ex) { failed = true; message = ex.Message; }
+    }
+    private Task SaveDraft() => Save(false);
+    private Task Approve() => Save(true);
+    private async Task Save(bool approve)
+    {
+        message = null; failed = false; conflict = false; busy = true;
+        try
+        {
+            if (editContext!.GetValidationMessages().Any()) throw new InvoiceException("Correct the invalid number or date inputs before saving.");
+            Validate();
+            await Service.SaveAsync(Id, draft!, detail!.Invoice.Version, approve);
+            await Load(); message = approve ? "Invoice approved. This revision and its CSV snapshot are locked." : "Draft saved. Your corrections will survive a reload.";
+        }
+        catch (InvoiceException ex) { failed = true; message = ex.Message; conflict = ex.Message.Contains("another tab", StringComparison.Ordinal); }
+        catch (Exception) { failed = true; message = "The change could not be saved. Your edits remain here; please try again."; }
+        finally { busy = false; }
+    }
+    private async Task Reopen()
+    {
+        busy = true; message = null; failed = false;
+        try { await Service.ReopenAsync(Id, detail!.Invoice.Version); await Load(); message = "New draft revision created. Previous exports remain unchanged."; }
+        catch (InvoiceException ex) { failed = true; message = ex.Message; conflict = ex.Message.Contains("another tab", StringComparison.Ordinal); }
+        catch (Exception) { failed = true; message = "Unable to reopen. Refresh the invoice and try again."; }
+        finally { busy = false; }
+    }
+    private async Task Download(int revision)
+    {
+        busy = true; message = null; failed = false;
+        try { await JS.InvokeVoidAsync("invoiceDesk.download", $"/exports/{Id}/{revision}"); await RefreshActivity(); message = $"CSV for approved revision {revision} downloaded. The export history is up to date."; }
+        catch (JSException) { failed = true; message = "The CSV could not be downloaded. Please try again."; }
+        finally { busy = false; }
+    }
+    private async Task RefreshActivity() { var fresh = await Service.GetAsync(Id); if (fresh is not null && detail is not null) detail = detail with { Activity = fresh.Activity, Exports = fresh.Exports }; }
+    private async Task ReloadLatest() { if (dirty && !await JS.InvokeAsync<bool>("confirm", "Discard your unsaved edits and reload the latest version?")) return; await Load(); message = "Latest revision loaded."; failed = conflict = false; }
+    private async Task BeforeNavigate(LocationChangingContext ctx) { if (dirty && !await JS.InvokeAsync<bool>("confirm", "You have unsaved changes. Leave without saving?")) ctx.PreventNavigation(); }
+}
