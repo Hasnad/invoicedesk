@@ -30,6 +30,10 @@ Tests use real temporary SQLite files with migrations and separate contexts. Com
 
 The host's test runner emits an informational `VSTEST_ARTIFACTS_DIRECTORY` fallback notice without that host variable; the final run supplied a temporary artifacts directory and passed. This did not require application changes.
 
+## Clean checkout reproduction
+
+Cloned local commit `7b19150` into a separate directory with no build output or data. The README tool restore, locked package restore, explicit migration, Release build, and all 30 tests passed there. Starting that checkout created the four-invoice seed without configuration or API keys. The final 15-group browser walkthrough and supplemental checks also passed against that independent checkout. Source behavior was unchanged when the resulting evidence was copied back.
+
 ## Browser walkthrough
 
 Ran the Release build with a fresh isolated database and **no API keys**:
@@ -53,7 +57,7 @@ python tools/verify_ui.py http://127.0.0.1:3000
 8. Re-uploading the exact Northstar PDF opens the same invoice.
 9. Unknown PDF has no invented supplier, number, currency, or line items.
 10. Manual entry, calculated totals, and approval work for the unknown PDF.
-11. Unsupported image reports an error; Escape closes the upload modal.
+11. Unsupported image reports an error; Escape closes and allows reopening the upload modal on the same page.
 12. Nine distinct synthetic invoices paginate across two pages.
 13. No-results state and Clear filters work.
 14. At **390×844**, inbox, overview, activity, and review have no page-level horizontal overflow; mobile menu and sequential form Tab navigation work. The inbox/activity tables scroll inside their containers.

@@ -60,4 +60,6 @@ Implemented the one-app/one-test-project Blazor workspace, original synthetic PD
 
 Evidence: [verification report](docs/VERIFICATION.md), [engineering decisions](docs/ENGINEERING.md), [browser results](docs/ui-results.json), and [actual screens](docs/screenshots/inbox-desktop.png). Release build: 0 warnings/errors. Automated suite: 30 passed. Browser walkthrough: 15 groups passed at 1440×900 and 390×844, plus dialog-focus and endpoint checks. Migration applied; no pending model changes; all fixture hashes verified. README contains run, migration, seed, test, and optional browser commands.
 
+README setup, migrations, build, all 30 tests, and the final 15 browser groups were also reproduced from a separate clean local clone of implementation commit `7b19150`.
+
 GitHub creation/push is blocked: authenticated API check returned HTTP 401 Bad credentials. Source and review artifacts are local; no deployment or PR was created. Current M1 limitations and M2 scope remain documented. This entry is included in the M1 implementation commit; see Git history for its hash.
