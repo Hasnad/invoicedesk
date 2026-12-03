@@ -1,6 +1,7 @@
 @page "/invoices/{Id:guid}"
 @implements IDisposable
-@inject InvoiceDesk.Features.Extraction.ExtractionQueue Queue
+@inject InvoiceDesk.Features.Extraction.ExtractionControls Controls
+@inject IWorkspaceAccess Access
 @inject InvoiceService Service
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -17,7 +18,7 @@ else
     {
         <div class="notice warning extraction-note" role="status"><div><strong>Extraction @detail.Invoice.ExtractionState.ToLowerInvariant()</strong><span>@(detail.Invoice.ExtractionState == "Failed" ? $"Extraction stopped: {detail.Job?.ErrorCode}. Retry or continue with manual entry." : detail.Job?.ProviderKind == "OpenAI" ? "Live provider extraction runs in the background. Editing and approval are locked until it finishes." : "Demo fixture matching runs in the background. Editing and approval are locked until it finishes.")</span>
         @if (detail.Job?.State == "Queued") { <span>Next eligible attempt: @detail.Job.NextAttemptUtc.ToString("HH:mm:ss") UTC</span> }
-        <div class="actions">@if (detail.Job?.State == "Failed") { <button class="button secondary" @onclick="() => ChangeJob(true)" disabled="@busy">Retry extraction</button> }<button class="button secondary" @onclick="() => ChangeJob(false)" disabled="@busy">Cancel extraction &amp; enter manually</button></div></div></div>
+        <div class="actions">@if (detail.Job?.State == "Failed") { <button class="button secondary" @onclick="() => ChangeJob(true)" disabled="@(busy || (detail.Job.ProviderKind == "OpenAI" && !isOwner))">Retry extraction</button>@if (detail.Job.ProviderKind == "OpenAI" && !isOwner) { <span>Live retry requires a workspace owner.</span> } }<button class="button secondary" @onclick="() => ChangeJob(false)" disabled="@busy">Cancel extraction &amp; enter manually</button></div></div></div>
     }
     else
     {
@@ -104,7 +105,7 @@ else
     private async Task ChangeJob(bool retry)
     {
         busy = true; message = null; failed = false;
-        try { await Queue.ChangeAsync(Id, detail!.Invoice.Version, retry); await Load(); }
+        try { await Controls.ChangeAsync(Id, detail!.Invoice.Version, retry); await Load(); }
         catch (InvoiceException ex) { message = ex.Message; failed = true; await Load(); }
         catch (Exception) { message = "Unable to change extraction. Reload and try again."; failed = true; }
         finally { busy = false; }
@@ -113,10 +114,10 @@ else
     private Draft? draft;
     private EditContext? editContext;
     private List<Issue> issues = [];
-    private bool loading = true, dirty, busy, failed, conflict;
+    private bool loading = true, dirty, busy, failed, conflict, isOwner;
     private string? message;
     private string BackUrl => ReturnTo is not null && (ReturnTo == "/invoices" || ReturnTo.StartsWith("/invoices?", StringComparison.Ordinal)) ? ReturnTo : "/invoices";
-    protected override async Task OnParametersSetAsync() { loading = true; await Load(); loading = false; }
+    protected override async Task OnParametersSetAsync() { loading = true; isOwner = (await Access.RequireAsync()).IsOwner; await Load(); loading = false; }
     private async Task Load()
     {
         detail = await Service.GetAsync(Id);

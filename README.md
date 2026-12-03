@@ -4,10 +4,11 @@ An invoice review application for turning incoming PDFs and scanned images into 
 
 Built with **.NET 10, Blazor Server, Entity Framework Core, and SQLite**. The workflow combines document intake, editable invoice data, financial validation, revision control, and an activity trail in a responsive workspace.
 
-![Invoice inbox](docs/screenshots/inbox-desktop.png)
+![Authenticated invoice workspace](docs/screenshots/workspace-owner-desktop.png)
 
 ## Features
 
+- **Accounts and workspaces:** Identity sign-in, owner/operator roles, workspace isolation, member access controls, and password/session management.
 - **Document intake:** PDF/PNG/JPEG validation, decoded image limits, storage outside the web root, and SHA-256 duplicate detection.
 - **Background extraction:** persisted jobs, expiring worker leases, bounded retries, cancellation, manual recovery, and attempt history.
 - **Optional live extraction:** opt-in OpenAI structured candidates, server-side credentials, strict response checks, and visible provenance.
@@ -42,6 +43,7 @@ The Cedar Office sample preserves the document's EUR 65.00 total while identifyi
 | --- | --- |
 | Monetary precision | C# `decimal` values mapped to scaled SQLite integers, with precision, range, and overflow checks. |
 | Arithmetic | Line totals rounded to two decimals using midpoint-away-from-zero; subtotal and invoice total checked for exact agreement. |
+| Access control | Server-resolved workspace scope, owner/operator policies, security-stamp revocation, and workspace-specific duplicate constraints. |
 | Missing values | Nullable quantities and amounts stay blank; approval requires explicit values rather than inferred zeros. |
 | Background processing | Atomic job claims, expiring leases, stale-worker protection, and bounded recovery on restart. |
 | Concurrency | Application-managed version tokens and conditional EF updates prevent stale writes. |
@@ -62,19 +64,20 @@ Docker Compose starts InvoiceDesk at **http://localhost:5080/invoices**, n8n at 
 
 ## Getting started
 
-**Requirements:** .NET SDK **10.0.404** or a compatible patch selected by `global.json`, and access to NuGet for package restore.
+**Requirements:** .NET SDK **10.0.404** or a compatible patch selected by `global.json`, Python 3, and access to NuGet for package restore.
 
 ```sh
 git clone https://github.com/Hasnad/invoicedesk.git
 cd invoicedesk
 
+python3 tools/local_setup.py
 dotnet tool restore
 dotnet restore --locked-mode
 dotnet ef database update --project src/InvoiceDesk
-dotnet run --project src/InvoiceDesk --no-launch-profile --urls http://127.0.0.1:3000
+python3 tools/run_local.py
 ```
 
-The application is available at **http://127.0.0.1:3000/invoices**. Startup applies migrations and seeds four sample invoices. Drafts, approvals, and activity persist across restarts.
+The application is available at **http://127.0.0.1:3000/invoices**. Sign in with the generated `INVOICEDESK_OWNER_EMAIL` / `INVOICEDESK_OWNER_PASSWORD` in ignored `.env.local`. Startup applies migrations and seeds four sample invoices in the initial workspace. Drafts, approvals, and activity persist across restarts.
 
 Local data is stored in `src/InvoiceDesk/App_Data/`, outside the web root and excluded from Git. The optional `InvoiceDesk__DataDirectory` environment variable sets an alternative storage location.
 
@@ -93,12 +96,12 @@ dotnet build --no-restore -c Release
 dotnet test --no-restore -c Release
 ```
 
-Recorded verification includes **89 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, and **six image/settings groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
+Recorded verification includes **98 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, **six image/settings groups**, and **seven account/isolation groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
 
 Tests use real temporary SQLite databases and cover monetary rules, approval rejection, concurrent updates, duplicate intake, immutable exports, CSV escaping, PDF validation, and seed persistence. Queue tests use real SQLite and a fake clock to exercise retries, competing claims, cancellation, and lease recovery. Browser checks exercise the complete review workflow, downloads, stale tabs, filters, pagination, and keyboard navigation.
 
-[Image and live extraction](docs/IMAGE_AND_LIVE_EXTRACTION.md) · [Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
+[Accounts and workspace isolation](docs/ACCOUNTS_AND_WORKSPACES.md) · [Image and live extraction](docs/IMAGE_AND_LIVE_EXTRACTION.md) · [Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
 
 ## Scope
 
-The current release is a single-user local application supporting documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. Authentication, workspace isolation, and webhook delivery are tracked in the [roadmap](docs/ROADMAP.md).
+The current release is an authenticated local application supporting documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. Webhook delivery and restricted public-demo hosting remain in the [roadmap](docs/ROADMAP.md). Accounts are owner-provisioned; public registration, MFA and email recovery are outside this release.

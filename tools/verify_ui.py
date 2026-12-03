@@ -1,3 +1,4 @@
+from auth_helpers import browser_login
 """Browser verification against a fresh local demo (never a production system).
 Run: python tools/verify_ui.py http://127.0.0.1:3000
 Requires Playwright Python and Chromium; captures the actual application.
@@ -22,7 +23,7 @@ def upload(page,path,mime='application/pdf'):
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.environ.get('INVOICEDESK_CHROMIUM','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
  ctx=browser.new_context(viewport={'width':1440,'height':900},accept_downloads=True)
- page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
+ page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));browser_login(page,BASE)
  goto(page,'/invoices');expect(page.locator('tbody tr')).to_have_count(4)
  assert page.evaluate('getComputedStyle(document.body).backgroundColor')=='rgb(246, 248, 252)'
  page.locator('h1').evaluate('(el)=>el.blur()');page.screenshot(path=str(OUT/'inbox-desktop.png'),full_page=True)

@@ -1,4 +1,11 @@
 using System.Text;
+using System.Threading.RateLimiting;
+using InvoiceDesk.Features.Accounts;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using InvoiceDesk.Components;
 using InvoiceDesk.Data;
 using InvoiceDesk.Features.Extraction;
@@ -28,9 +35,58 @@ if (args is ["--healthcheck"])
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
+var builder = WebApplication.CreateBuilder(args.Where(a => a != "--create-workspace").ToArray());
 builder.WebHost.UseStaticWebAssets();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddCascadingAuthenticationState();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuthenticationStateProvider, WorkspaceAuthenticationState>();
+builder.Services.AddScoped<IWorkspaceAccess, WorkspaceAccess>();
+builder.Services.AddScoped<MemberService>();
+builder.Services.AddScoped<ExtractionControls>();
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.AddAuthorization(o =>
+{
+    o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
+    o.AddPolicy("Owner", policy => policy.RequireRole("Owner"));
+});
+builder.Services.AddIdentityCore<AppUser>(o =>
+{
+    o.User.RequireUniqueEmail = true; o.Password.RequiredLength = 12;
+    o.Lockout.MaxFailedAccessAttempts = 5; o.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+}).AddRoles<IdentityRole>().AddEntityFrameworkStores<InvoiceDb>().AddSignInManager().AddDefaultTokenProviders();
+builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+var localHttp = builder.Configuration.GetValue<bool>("InvoiceDesk:AllowLocalHttp");
+builder.Services.ConfigureApplicationCookie(o =>
+{
+    o.Cookie.Name = "InvoiceDesk.Session"; o.Cookie.HttpOnly = true; o.Cookie.SameSite = SameSiteMode.Strict;
+    o.Cookie.SecurePolicy = localHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    o.ExpireTimeSpan = TimeSpan.FromHours(8); o.SlidingExpiration = false; o.LoginPath = "/account/login";
+    o.Events.OnValidatePrincipal = async context =>
+    {
+        await SecurityStampValidator.ValidatePrincipalAsync(context);
+        if (context.Principal?.Identity?.IsAuthenticated == true)
+        {
+            var user = await context.HttpContext.RequestServices.GetRequiredService<UserManager<AppUser>>().GetUserAsync(context.Principal);
+            if (user is null || !user.Enabled) { context.RejectPrincipal(); await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme); }
+        }
+    };
+    o.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/documents") || context.Request.Path.StartsWithSegments("/exports") || context.Request.Path.StartsWithSegments("/samples") || HttpMethods.IsPost(context.Request.Method))
+            context.Response.StatusCode = 401;
+        else context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+    o.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = 403; return Task.CompletedTask; };
+});
+builder.Services.AddAntiforgery(o => { o.Cookie.SameSite = SameSiteMode.Strict; o.Cookie.SecurePolicy = localHttp ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always; });
+builder.Services.AddRateLimiter(o => { o.RejectionStatusCode = 429; o.AddPolicy("signin", context => RateLimitPartition.GetFixedWindowLimiter(
+    context.Connection.RemoteIpAddress?.ToString() ?? "local", _ => new FixedWindowRateLimiterOptions
+    { PermitLimit = 20, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 })); });
+builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(o => { o.ValueLengthLimit = 1024; o.MultipartBodyLengthLimit = 16 * 1024; });
+builder.Services.AddSingleton(builder.Configuration.GetSection("InvoiceDesk:Bootstrap").Get<BootstrapOptions>() ?? new());
+builder.Services.AddScoped<AccountBootstrap>();
 var root = Path.GetFullPath(builder.Configuration["InvoiceDesk:DataDirectory"] ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data"));
 var samples = Path.Combine(AppContext.BaseDirectory, "samples");
 var paths = new DataPaths(root, samples);
@@ -53,10 +109,20 @@ builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<DemoSeeder>();
 var app = builder.Build();
 if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error", createScopeForErrors: true);
-app.Use(async (ctx, next) => { ctx.Response.Headers.XContentTypeOptions = "nosniff"; ctx.Response.Headers["Referrer-Policy"] = "same-origin"; await next(); });
+app.Use(async (ctx, next) =>
+{
+    ctx.Response.Headers.XContentTypeOptions = "nosniff"; ctx.Response.Headers["Referrer-Policy"] = "same-origin";
+    ctx.Response.Headers.CacheControl = "no-store"; ctx.Response.Headers.XFrameOptions = "SAMEORIGIN";
+    ctx.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'self'; base-uri 'self'; form-action 'self'";
+    await next();
+});
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 app.UseAntiforgery();
-app.MapStaticAssets();
-app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
+app.MapStaticAssets().AllowAnonymous();
+app.MapAccounts();
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" })).AllowAnonymous();
 app.MapGet("/health/ready", async (IDbContextFactory<InvoiceDb> factory, CancellationToken ct) =>
 {
     try
@@ -69,12 +135,12 @@ app.MapGet("/health/ready", async (IDbContextFactory<InvoiceDb> factory, Cancell
     {
         return Results.Json(new { status = "unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
     }
-});
+}).AllowAnonymous();
 app.MapGet("/documents/{id:guid}", async (Guid id, InvoiceService service, HttpContext ctx) =>
 {
     var detail = await service.GetAsync(id, ctx.RequestAborted);
     if (detail is null) return Results.NotFound();
-    ctx.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+    ctx.Response.Headers.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'self'; sandbox";
     ctx.Response.Headers.ContentDisposition = $"inline; filename=invoice-{id:N}{Path.GetExtension(detail.Invoice.StoredKey)}";
     return Results.File(Path.Combine(paths.Documents, detail.Invoice.StoredKey), detail.Invoice.ContentType, enableRangeProcessing: true);
 });
@@ -95,7 +161,9 @@ await using (var scope = app.Services.CreateAsyncScope())
     var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<InvoiceDb>>();
     await using var db = await factory.CreateDbContextAsync();
     await db.Database.MigrateAsync();
-    await scope.ServiceProvider.GetRequiredService<DemoSeeder>().SeedAsync();
+    var workspaceId = await scope.ServiceProvider.GetRequiredService<AccountBootstrap>().RunAsync(args.Contains("--create-workspace"));
+    if (workspaceId is not null) await scope.ServiceProvider.GetRequiredService<DemoSeeder>().SeedAsync(workspaceId.Value);
+    if (args.Contains("--create-workspace")) { Console.WriteLine("Workspace owner created. Credentials were not logged."); return; }
 }
 app.Run();
 public partial class Program { }

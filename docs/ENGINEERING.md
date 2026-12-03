@@ -1,6 +1,6 @@
 # M1 engineering decisions
 
-This records the original M1 boundary. Current background processing is documented in [durable jobs](EXTRACTION_JOBS.md); image intake, nullable amounts and the optional provider are documented in [structured extraction](IMAGE_AND_LIVE_EXTRACTION.md).
+This records the original M1 boundary. Current background processing is documented in [durable jobs](EXTRACTION_JOBS.md); image intake, nullable amounts and the optional provider are documented in [structured extraction](IMAGE_AND_LIVE_EXTRACTION.md). Current authorization is covered by [accounts and workspace isolation](ACCOUNTS_AND_WORKSPACES.md).
 
 ## One application, one test project
 

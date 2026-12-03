@@ -1447,3 +1447,14 @@
 .image-view img { display: block; width: 100%; height: auto; object-fit: contain; }
 .settings-panel { padding: 24px; max-width: 800px; margin-bottom: 24px; }
 .settings-panel code { overflow-wrap: anywhere; }
+.account-shell { max-width: 480px; margin: 64px auto; padding: 20px; }
+.login-panel { padding: 32px; margin-top: 28px; }
+.login-panel h1 { margin: 12px 0; }
+.login-panel form { margin-top: 24px; }
+.login-panel .button { width: 100%; margin-top: 16px; }
+.operator small, .operator strong { overflow-wrap: anywhere; }
+.sidebar-bottom form { margin-top: 12px; }
+.sidebar nav form { margin-top: 12px; padding: 8px 16px; }
+.revision-row > div { min-width: 0; }
+.revision-row strong { overflow-wrap: anywhere; }
+.topbar > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

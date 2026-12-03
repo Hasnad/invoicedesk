@@ -1,0 +1,21 @@
+{
+  "checks": [
+    "Anonymous inbox redirects to a styled sign-in page; owner signs into the correct seeded workspace",
+    "Owner provisions an operator through an antiforgery-protected form",
+    "A second owner sees a separate workspace; foreign review and source access reveal no invoice fields",
+    "Operator reviews its workspace but cannot view owner settings or select live extraction",
+    "Operator can replace its initial password through a protected static form",
+    "Disable rejects open circuits/cookies without saving revoked edits; enable permits a fresh sign-in",
+    "Member controls fit mobile and the mobile menu exposes working sign-out"
+  ],
+  "pageErrors": [],
+  "desktop": [
+    1440,
+    900
+  ],
+  "mobile": [
+    390,
+    844
+  ],
+  "accounts": "Generated synthetic credentials in a disposable database"
+}

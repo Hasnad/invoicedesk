@@ -1,4 +1,5 @@
 @inherits LayoutComponentBase
+@inject IWorkspaceAccess Access
 @inject InvoiceDesk.Features.Extraction.ExtractionOptions Extraction
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div class="workspace">
@@ -10,16 +11,18 @@
             <NavLink @onclick="() => menuOpen = false" href="/" Match="NavLinkMatch.All"><span aria-hidden="true">◫</span> Overview</NavLink>
             <NavLink @onclick="() => menuOpen = false" href="invoices"><span aria-hidden="true">▤</span> Invoices</NavLink>
             <NavLink @onclick="() => menuOpen = false" href="activity"><span aria-hidden="true">◷</span> Activity</NavLink>
-            <NavLink @onclick="() => menuOpen = false" href="settings"><span aria-hidden="true">⚙</span> Settings</NavLink>
+            <AuthorizeView Roles="Owner"><Authorized><NavLink @onclick="() => menuOpen = false" href="settings"><span aria-hidden="true">⚙</span> Settings</NavLink><NavLink @onclick="() => menuOpen = false" href="members"><span aria-hidden="true">♧</span> Members</NavLink></Authorized></AuthorizeView>
+            <a href="/account/password" data-enhance-nav="false">Change password</a>
+            <form method="post" action="/account/logout" data-enhance="false"><AntiforgeryToken /><button class="text-button" type="submit">Sign out</button></form>
         </nav>
-        <div class="sidebar-bottom"><span class="demo-pill"><i></i> @(Extraction.Ready ? "Local workspace" : "Demo mode")</span><p>Local workspace<br />Synthetic sample documents</p><div class="operator"><span>LO</span><div>Local operator<small>Single-user local workspace</small></div></div></div>
+        <div class="sidebar-bottom"><span class="demo-pill"><i></i> @(Extraction.Ready ? "Local workspace" : "Demo mode")</span><p>@user?.WorkspaceName<br />Invoice review workspace</p><div class="operator"><span>LO</span><div><strong>@user?.Name</strong><small>@(user?.IsOwner == true ? "Workspace owner" : "Workspace operator")</small></div></div></div>
     </aside>
     <div class="main-column">
-        <div class="topbar"><span>Workspace <span class="slash">/</span> Invoice operations</span><span class="topbar-note">@(Extraction.Ready ? "Demo default · Live extraction opt-in" : "No API keys needed · Fixture-based extraction")</span><span class="mobile-demo demo-pill">@(Extraction.Ready ? "Local workspace" : "Demo mode")</span></div>
+        <div class="topbar"><span>@user?.WorkspaceName <span class="slash">/</span> Invoice operations</span><span class="topbar-note">@(Extraction.Ready ? "Demo default · Live extraction opt-in" : "No API keys needed · Fixture-based extraction")</span><span class="mobile-demo demo-pill">@(Extraction.Ready ? "Local workspace" : "Demo mode")</span></div>
         <main id="main-content">@Body</main>
         <footer class="app-footer"><span>InvoiceDesk · Local demo</span><span>Human review. Traceable decisions.</span></footer>
     </div>
 </div>
 <div id="blazor-error-ui" role="alert">The connection was interrupted. <a href="" class="reload">Reload the workspace</a><button class="dismiss" aria-label="Dismiss error">×</button></div>
 
-@code { private bool menuOpen; }
+@code { private bool menuOpen; private WorkspaceUser? user; protected override async Task OnInitializedAsync() => user = await Access.RequireAsync(); }

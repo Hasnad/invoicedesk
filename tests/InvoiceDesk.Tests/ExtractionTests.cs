@@ -26,7 +26,7 @@ public class ExtractionTests
     private static ExtractionQueue Queue(Store s, Clock clock, IInvoiceExtractor? extractor = null) => new(s, extractor ?? s.Extractor, clock, new Delays(), s.Paths);
     private static async Task<Guid> Enqueue(Store s, Clock clock)
     {
-        var service = new InvoiceService(s, s.Paths, clock, new());
+        var service = new InvoiceService(s, s.Paths, clock, new(), s.Access);
         await using var stream = File.OpenRead(Path.Combine(s.Paths.Samples, "northstar.pdf"));
         return (await service.UploadAsync(stream, "northstar.pdf", "application/pdf")).Id;
     }
@@ -88,11 +88,11 @@ public class ExtractionTests
         await using var s = new Store(); await s.Init(); var clock = new Clock(); var id = await Enqueue(s, clock); var q = Queue(s, clock);
         var queued = (await s.Service.GetAsync(id))!;
         var claim = (await q.ClaimAsync())!;
-        await Assert.ThrowsAsync<InvoiceException>(() => q.ChangeAsync(id, queued.Invoice.Version, false));
+        await Assert.ThrowsAsync<InvoiceException>(() => new ExtractionControls(s, clock, s.Access).ChangeAsync(id, queued.Invoice.Version, false));
         var processing = (await s.Service.GetAsync(id))!;
         await q.FailAsync(claim, ExtractionError.Timeout, true);
         var pending = (await s.Service.GetAsync(id))!; Assert.Equal("Queued", pending.Job!.State);
-        await q.ChangeAsync(id, pending.Invoice.Version, false);
+        await new ExtractionControls(s, clock, s.Access).ChangeAsync(id, pending.Invoice.Version, false);
         clock.Advance(TimeSpan.FromDays(1)); Assert.Null(await q.ClaimAsync());
         Assert.False(await q.CompleteAsync(claim, new(true, RulesTests.Valid())));
         Assert.Equal("NeedsReview", (await s.Service.GetAsync(id))!.Invoice.ExtractionState);
@@ -140,7 +140,7 @@ public class ExtractionTests
     {
         await using var s = new Store(); await s.Init(); var clock = new Clock(); var id = await Enqueue(s, clock); var q = Queue(s, clock);
         var claim = (await q.ClaimAsync())!; var processing = (await s.Service.GetAsync(id))!;
-        await q.ChangeAsync(id, processing.Invoice.Version, false);
+        await new ExtractionControls(s, clock, s.Access).ChangeAsync(id, processing.Invoice.Version, false);
         var manual = (await s.Service.GetAsync(id))!;
         Assert.Equal("Cancelled", manual.Job!.State); Assert.Equal("Cancelled", Assert.Single(manual.Attempts).ResultCode);
         await Assert.ThrowsAsync<InvoiceException>(() => s.Service.SaveAsync(id, RulesTests.Valid(), processing.Invoice.Version, false));
@@ -165,10 +165,10 @@ public class ExtractionTests
         Assert.True(await q.RunOneAsync()); var failed = (await s.Service.GetAsync(id))!;
         Assert.Equal("Failed", failed.Job!.State); Assert.Equal(4, failed.Attempts.Count); Assert.False(await q.RunOneAsync());
         await Assert.ThrowsAsync<InvoiceException>(() => s.Service.SaveAsync(id, RulesTests.Valid(), failed.Invoice.Version, false));
-        await q.ChangeAsync(id, failed.Invoice.Version, true);
+        await new ExtractionControls(s, clock, s.Access).ChangeAsync(id, failed.Invoice.Version, true);
         Assert.True(await Queue(s, clock).RunOneAsync());
         var done = (await s.Service.GetAsync(id))!; Assert.Equal("Completed", done.Job!.State); Assert.Equal(1, done.Job.Attempts); Assert.Equal(5, done.Attempts.Count);
-        await Assert.ThrowsAsync<InvoiceException>(() => q.ChangeAsync(id, done.Invoice.Version, true));
+        await Assert.ThrowsAsync<InvoiceException>(() => new ExtractionControls(s, clock, s.Access).ChangeAsync(id, done.Invoice.Version, true));
     }
 
     [Theory]
@@ -183,9 +183,9 @@ public class ExtractionTests
         var q = Queue(s, clock, broken); Assert.True(await q.RunOneAsync()); clock.Advance(TimeSpan.FromDays(1));
         Assert.False(await q.RunOneAsync()); var d = (await s.Service.GetAsync(id))!;
         Assert.Equal("Failed", d.Job!.State); Assert.Single(d.Attempts);
-        await q.ChangeAsync(id, d.Invoice.Version, false);
+        await new ExtractionControls(s, clock, s.Access).ChangeAsync(id, d.Invoice.Version, false);
         d = (await s.Service.GetAsync(id))!; await s.Service.SaveAsync(id, RulesTests.Valid(), d.Invoice.Version, false);
-        d = (await s.Service.GetAsync(id))!; await Assert.ThrowsAsync<InvoiceException>(() => q.ChangeAsync(id, d.Invoice.Version, true));
+        d = (await s.Service.GetAsync(id))!; await Assert.ThrowsAsync<InvoiceException>(() => new ExtractionControls(s, clock, s.Access).ChangeAsync(id, d.Invoice.Version, true));
     }
 
     [Fact]

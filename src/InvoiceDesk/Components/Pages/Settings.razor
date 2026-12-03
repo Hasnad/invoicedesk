@@ -1,3 +1,4 @@
+@attribute [Authorize(Roles = "Owner")]
 @page "/settings"
 @inject InvoiceDesk.Features.Extraction.ExtractionOptions Extraction
 <PageTitle>Extraction settings · InvoiceDesk</PageTitle>

@@ -33,8 +33,8 @@ M1 is delivered. Further authorized work follows the issue-linked sequence in [d
 
 ## M3 — Reliable integration and access control
 
-- [ ] Add ASP.NET Core Identity with secure cookie authentication, owner/operator roles, and workspace-scoped access.
-- [ ] Protect invoice files, settings, exports, mutations, and diagnostics. Verify cross-workspace denial with two test users.
+- [x] Add ASP.NET Core Identity with secure cookie authentication, owner/operator roles, and workspace-scoped access.
+- [x] Protect invoice files, settings, exports, mutations, and diagnostics. Verify cross-workspace denial with two test users.
 - [ ] Add webhook outbox, immutable payload snapshots, idempotency, HMAC signing, host allowlist, and destination enforcement.
 - [ ] Test transient failures, receiver deduplication, redirects, forbidden destinations, concurrent delivery claims, and lost responses.
 - [ ] Add connection settings, delivery history, and manual retry UI.
@@ -79,3 +79,8 @@ Issue #4 moves extraction out of intake into a persisted SQLite queue with condi
 ### 2026-12-04 — Image intake and optional structured extraction
 
 Issue #5 adds validated PNG/JPEG intake and previews, three synthetic image fixtures, opt-in per-upload OpenAI extraction with server-side configuration, strict bounded response validation, and nullable amounts that cannot silently become zero. Existing PDFs, queued jobs, approvals and immutable CSVs upgrade without losing values. Locked restore and Release build passed with zero warnings/errors; all 89 tests, migration drift and eight fixture hashes passed. All 25 browser groups passed (15 workflow, four queue/restart, six image/settings). [Commands, screens, configuration, evidence and limits](docs/IMAGE_AND_LIVE_EXTRACTION.md). M2 implementation is delivered; all provider tests use fake HTTP and no paid calls were made, so live account/model compatibility and extraction quality remain unverified. Identity and workspace access are next in issue #6.
+
+
+### 2026-12-04 — Accounts and workspace isolation
+
+Issue #6 adds ASP.NET Core Identity, owner/operator roles, workspace-bound records and duplicate constraints, authenticated files/exports/job controls, generated owner bootstrap, operator management, password changes and session revocation. The upgrade adopts existing local data into the default workspace and preserves prior snapshots. All 98 tests passed; nine new Identity/HTTP cases use real cookies, antiforgery and SQLite. All 32 browser groups passed, including seven account/isolation groups with two CLI-provisioned workspaces and an already-open revoked operator circuit. Release build: zero warnings/errors; no migration drift; eight fixture hashes verified. [Configuration, run commands, screenshots, boundaries and evidence](docs/ACCOUNTS_AND_WORKSPACES.md). Local HTTP is an explicit loopback-only development exception; deployment and the M3 webhook outbox remain separate. Next: issue #7.

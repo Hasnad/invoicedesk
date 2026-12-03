@@ -1,7 +1,22 @@
+using Microsoft.AspNetCore.Identity;
+
 namespace InvoiceDesk.Data;
+
+public class Workspace
+{
+    public static readonly Guid LegacyId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Name { get; set; } = "";
+}
+public class AppUser : IdentityUser
+{
+    public Guid WorkspaceId { get; set; }
+    public bool Enabled { get; set; } = true;
+}
 
 public class Invoice
 {
+    public Guid WorkspaceId { get; set; } = Workspace.LegacyId;
     public Guid Id { get; set; } = Guid.NewGuid();
     public string FileHash { get; set; } = "";
     public string StoredKey { get; set; } = "";

@@ -93,7 +93,7 @@ public class ImageIntakeTests
         await using var s = new Store(); await s.Init();
         var bytes = await File.ReadAllBytesAsync(Path.Combine(s.Paths.Samples, "northstar-scan.png"));
         var original = await s.Service.UploadAsync(new MemoryStream(bytes), "invoice.png", "image/png");
-        var configured = new InvoiceService(s, s.Paths, TimeProvider.System, new() { LiveEnabled = true, ApiKey = "test-key-only", Model = "configured-model" });
+        var configured = new InvoiceService(s, s.Paths, TimeProvider.System, new() { LiveEnabled = true, ApiKey = "test-key-only", Model = "configured-model" }, s.Access);
         var duplicate = await configured.UploadAsync(new MemoryStream(bytes), "invoice.png", "image/png", live: true);
         Assert.True(duplicate.Duplicate); Assert.Equal(original.Id, duplicate.Id);
         var detail = (await configured.GetAsync(original.Id))!;
@@ -167,7 +167,7 @@ public class StructuredProviderTests
         var candidate = Candidate(); candidate["tax"] = null; candidate["supplierName"] = null;
         var handler = new Handler((_, _) => Task.FromResult(Response(candidate))); using var client = new HttpClient(handler);
         var live = new OpenAiExtractor(client, Options()); var router = new ExtractionRouter(s.Extractor, live);
-        var service = new InvoiceService(s, s.Paths, TimeProvider.System, Options());
+        var service = new InvoiceService(s, s.Paths, TimeProvider.System, Options(), s.Access);
         await using var source = File.OpenRead(Path.Combine(s.Paths.Samples, "northstar.pdf"));
         var upload = await service.UploadAsync(source, "invoice.pdf", "application/pdf", live: true);
         var queue = new ExtractionQueue(s, router, TimeProvider.System, new(), s.Paths); Assert.True(await queue.RunOneAsync());
