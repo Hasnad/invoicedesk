@@ -1,4 +1,6 @@
 @page "/invoices/{Id:guid}"
+@implements IDisposable
+@inject InvoiceDesk.Features.Extraction.ExtractionQueue Queue
 @inject InvoiceService Service
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -10,8 +12,17 @@ else
 {
     var approved = detail.Revision.State == "Approved";
     <a class="back-link" href="@BackUrl">← Back to invoices</a>
-    <div class="page-heading review-heading"><div><div class="eyebrow">INVOICE REVIEW · REVISION @detail.Revision.Number</div><h1>@(draft.InvoiceNumber.Length > 0 ? draft.InvoiceNumber : "New invoice") <StatusBadge Approved="approved" Issues="issues.Count" /></h1><p>@(draft.SupplierName.Length > 0 ? draft.SupplierName : "Supplier not yet entered") <span class="slash">/</span> Received @detail.Invoice.ReceivedUtc.ToString("dd MMM yyyy, HH:mm") UTC</p></div><a class="button secondary" href="/documents/@Id" target="_blank" rel="noopener" data-enhance-nav="false">Open original ↗</a></div>
-    <div class="notice @(detail.Invoice.ExtractionKind.StartsWith("Manual") ? "warning" : "info") extraction-note"><span aria-hidden="true">ⓘ</span><div><strong>@detail.Invoice.ExtractionKind</strong><span>@(detail.Invoice.ExtractionKind.StartsWith("Manual") ? "No fields were extracted. Enter the document details below; approval still requires all checks." : "Fields come from the packaged fixture, not AI. Compare them with the document before approving.")</span></div></div>
+    <div class="page-heading review-heading"><div><div class="eyebrow">INVOICE REVIEW · REVISION @detail.Revision.Number</div><h1>@(draft.InvoiceNumber.Length > 0 ? draft.InvoiceNumber : "New invoice") <StatusBadge ExtractionState="@detail.Invoice.ExtractionState" Approved="approved" Issues="issues.Count" /></h1><p>@(draft.SupplierName.Length > 0 ? draft.SupplierName : "Supplier not yet entered") <span class="slash">/</span> Received @detail.Invoice.ReceivedUtc.ToString("dd MMM yyyy, HH:mm") UTC</p></div><a class="button secondary" href="/documents/@Id" target="_blank" rel="noopener" data-enhance-nav="false">Open original ↗</a></div>
+    @if (Locked)
+    {
+        <div class="notice warning extraction-note" role="status"><div><strong>Extraction @detail.Invoice.ExtractionState.ToLowerInvariant()</strong><span>@(detail.Invoice.ExtractionState == "Failed" ? $"Extraction stopped: {detail.Job?.ErrorCode}. Retry or continue with manual entry." : "Demo fixture matching runs in the background. Editing and approval are locked until it finishes.")</span>
+        @if (detail.Job?.State == "Queued") { <span>Next eligible attempt: @detail.Job.NextAttemptUtc.ToString("HH:mm:ss") UTC</span> }
+        <div class="actions">@if (detail.Job?.State == "Failed") { <button class="button secondary" @onclick="() => ChangeJob(true)" disabled="@busy">Retry extraction</button> }<button class="button secondary" @onclick="() => ChangeJob(false)" disabled="@busy">Cancel extraction &amp; enter manually</button></div></div></div>
+    }
+    else
+    {
+        <div class="notice @(detail.Invoice.ExtractionKind.StartsWith("Manual") ? "warning" : "info") extraction-note"><span aria-hidden="true">ⓘ</span><div><strong>@detail.Invoice.ExtractionKind</strong><span>@(detail.Invoice.ExtractionKind.StartsWith("Manual") ? "No fields were extracted. Enter the document details below; approval still requires all checks." : "Fields come from the packaged fixture, not AI. Compare them with the document before approving.")</span></div></div>
+    }
     @if (Duplicate == true) { <div class="notice info">Identical PDF found. Opened the existing invoice without creating another record.</div> }
     @if (message is not null) { <div class="notice @(failed ? "error" : "success-note")" role="@(failed ? "alert" : "status")">@message @if (conflict) { <button class="text-button" @onclick="ReloadLatest">Reload latest version</button> }</div> }
     <div class="review-grid">
@@ -19,10 +30,11 @@ else
         <div class="review-form-column">
             <section class="panel review-form-panel">
                 <div class="section-head"><div><h2>@(approved ? "Approved details" : "Review details")</h2><p>@(approved ? "This revision is locked. Reopen to make changes." : "Check the source and correct candidate fields.")</p></div><span class="revision-tag">r@(detail.Revision.Number)</span></div>
-                @if (issues.Count > 0) { <div class="validation-summary" role="status"><strong>! @issues.Count issue(s) to resolve</strong><span>Approval is blocked until every check passes.</span><ul>@foreach (var issue in issues) { <li><a href="#@issue.Field.Replace("[", "-").Replace("]", "").Replace(".", "-")">@issue.Message</a></li> }</ul></div> }
+                @if (Locked) { <div class="notice info">Review becomes available when extraction ends.</div> }
+                else if (issues.Count > 0) { <div class="validation-summary" role="status"><strong>! @issues.Count issue(s) to resolve</strong><span>Approval is blocked until every check passes.</span><ul>@foreach (var issue in issues) { <li><a href="#@issue.Field.Replace("[", "-").Replace("]", "").Replace(".", "-")">@issue.Message</a></li> }</ul></div> }
                 else { <div class="validation-ok">✓ All arithmetic and required-field checks pass.</div> }
                 <EditForm @key="editContext" EditContext="editContext" OnSubmit="SaveDraft" FormName="invoice-review">
-                    <fieldset disabled="@(approved || busy)">
+                    <fieldset disabled="@(approved || busy || Locked)">
                         <div class="form-section"><h3><span>01</span> Supplier</h3><div class="form-field"><label for="SupplierName">Supplier name <span class="required">*</span></label><InputText id="SupplierName" @bind-Value="draft.SupplierName" class="@FieldClass("SupplierName")" />@FieldIssue("SupplierName")</div><div class="form-field"><label for="SupplierEmail">Supplier email <span class="optional">optional</span></label><InputText id="SupplierEmail" @bind-Value="draft.SupplierEmail" class="@FieldClass("SupplierEmail")" />@FieldIssue("SupplierEmail")</div></div>
                         <div class="form-section"><h3><span>02</span> Invoice details</h3><div class="two-col"><div class="form-field"><label for="InvoiceNumber">Invoice number <span class="required">*</span></label><InputText id="InvoiceNumber" @bind-Value="draft.InvoiceNumber" class="@FieldClass("InvoiceNumber")" />@FieldIssue("InvoiceNumber")</div><div class="form-field"><label for="Currency">Currency <span class="required">*</span></label><InputSelect id="Currency" @bind-Value="draft.Currency" class="@FieldClass("Currency")"><option value="">Select currency</option>@foreach (var currencyCode in Money.Currencies) { <option value="@currencyCode">@currencyCode</option> }</InputSelect>@FieldIssue("Currency")</div><div class="form-field"><label for="InvoiceDate">Invoice date <span class="required">*</span></label><InputDate id="InvoiceDate" @bind-Value="draft.InvoiceDate" class="@FieldClass("InvoiceDate")" />@FieldIssue("InvoiceDate")</div><div class="form-field"><label for="DueDate">Due date <span class="optional">optional</span></label><InputDate id="DueDate" @bind-Value="draft.DueDate" class="@FieldClass("DueDate")" />@FieldIssue("DueDate")</div></div></div>
                         <div class="form-section"><div class="section-head compact"><h3><span>03</span> Line items</h3><button class="text-button" type="button" @onclick="AddLine" disabled="@(draft.Lines.Count >= 100)">＋ Add line</button></div>@FieldIssue("Lines")
@@ -41,12 +53,19 @@ else
                         </div>
                     </fieldset>
                     <ValidationSummary />
-                    @if (!approved) { <div class="review-actions"><span class="save-state"><i class="dot @(dirty ? "warning-dot" : "success-dot")"></i>@(busy ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved")</span><div><button class="button secondary" type="submit" disabled="@busy">Save draft</button><button class="button primary" type="button" @onclick="Approve" disabled="@busy">✓ Approve invoice</button></div></div> }
+                    @if (!approved && !Locked) { <div class="review-actions"><span class="save-state"><i class="dot @(dirty ? "warning-dot" : "success-dot")"></i>@(busy ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved")</span><div><button class="button secondary" type="submit" disabled="@busy">Save draft</button><button class="button primary" type="button" @onclick="Approve" disabled="@busy">✓ Approve invoice</button></div></div> }
                 </EditForm>
                 @if (approved) { <div class="approved-actions"><span class="clean-mark">✓ Approved @detail.Revision.ApprovedUtc?.ToString("dd MMM, HH:mm") UTC</span><div class="actions"><button class="button primary" @onclick="() => Download(detail.Revision.Number)" disabled="@busy">↓ Download CSV</button><button class="button secondary" @onclick="Reopen" disabled="@busy">Reopen as new revision</button></div></div> }
             </section>
         </div>
     </div>
+    @if (detail.Job is not null)
+    {
+        <section class="panel extraction-history"><div class="section-head"><div><h2>Extraction history</h2><p>Demo fixture provider · bounded attempt history · UTC</p></div></div>
+        <p>Job: @detail.Job.State · @detail.Job.Attempts / 4 attempts in this cycle</p>
+        @foreach (var attempt in detail.Attempts) { <div class="activity-row"><div><strong>@attempt.ResultCode</strong><small>@attempt.ProviderKind · @attempt.StartedUtc.ToString("dd MMM HH:mm:ss") → @(attempt.EndedUtc?.ToString("HH:mm:ss") ?? "in progress")</small></div></div> }
+        </section>
+    }
     <div class="review-bottom-grid"><section class="panel"><div class="section-head"><div><h2>Revision &amp; export history</h2><p>Approved snapshots stay unchanged after reopening.</p></div></div>@foreach (var revision in detail.Revisions.OrderByDescending(x => x.Number)) { <div class="revision-row"><div><strong>Revision @revision.Number</strong><small>@revision.State · @revision.Currency @revision.Total.ToString("N2")</small></div>@if (revision.State == "Approved") { <button class="text-button" @onclick="() => Download(revision.Number)" disabled="@busy">Download CSV r@(revision.Number) ↓</button> } else { <span class="badge neutral">Draft · no export yet</span> }</div> }</section>
     <section class="panel"><div class="section-head"><div><h2>Invoice activity</h2><p>Operator actions · UTC</p></div><button class="text-button" @onclick="RefreshActivity">Refresh</button></div>@foreach (var a in detail.Activity.Take(6)) { <div class="activity-row"><span class="activity-symbol" aria-hidden="true">✓</span><div><strong>@a.Action <span class="optional">r@(a.Revision)</span></strong><small>@a.Result</small></div><time>@a.OccurredUtc.ToString("HH:mm:ss")</time></div> }</section></div>
 }
@@ -54,6 +73,39 @@ else
     [Parameter] public Guid Id { get; set; }
     [SupplyParameterFromQuery(Name = "returnTo")] public string? ReturnTo { get; set; }
     [SupplyParameterFromQuery(Name = "duplicate")] public bool? Duplicate { get; set; }
+    private readonly CancellationTokenSource pollStop = new();
+    private bool Locked => detail is not null && detail.Invoice.ExtractionState != "NeedsReview";
+    protected override Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) _ = PollAsync(pollStop.Token);
+        return Task.CompletedTask;
+    }
+    private async Task PollAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+                await InvokeAsync(async () =>
+                {
+                    if (detail?.Job?.State is "Queued" or "Processing" && !busy && !dirty)
+                    {
+                        try { await Load(); StateHasChanged(); }
+                        catch (Exception) when (!ct.IsCancellationRequested) { message = "Unable to refresh extraction. Reload to check its status."; failed = true; StateHasChanged(); }
+                    }
+                });
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+    public void Dispose() { pollStop.Cancel(); pollStop.Dispose(); }
+    private async Task ChangeJob(bool retry)
+    {
+        busy = true; message = null; failed = false;
+        try { await Queue.ChangeAsync(Id, detail!.Invoice.Version, retry); await Load(); }
+        catch (InvoiceException ex) { message = ex.Message; failed = true; await Load(); }
+        catch (Exception) { message = "Unable to change extraction. Reload and try again."; failed = true; }
+        finally { busy = false; }
+    }
     private InvoiceDetail? detail;
     private Draft? draft;
     private EditContext? editContext;
@@ -70,7 +122,7 @@ else
         editContext.OnFieldChanged += (_, _) => { dirty = true; Validate(); };
         Validate(); dirty = false;
     }
-    private void Validate() => issues = draft is null ? [] : Money.Validate(draft);
+    private void Validate() => issues = draft is null || Locked ? [] : Money.Validate(draft);
     private string FieldClass(string field) => issues.Any(x => x.Field == field) ? "field-invalid" : "";
     private RenderFragment FieldIssue(string field) => b => { var text = string.Join(" ", issues.Where(x => x.Field == field).Select(x => x.Message)); if (text.Length > 0) { b.OpenElement(0, "span"); b.AddAttribute(1, "class", "field-error"); b.AddContent(2, text); b.CloseElement(); } };
     private void AddLine() { draft!.Lines.Add(new DraftLine { Quantity = 1 }); dirty = true; Validate(); }

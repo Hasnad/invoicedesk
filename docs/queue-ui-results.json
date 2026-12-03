@@ -1,0 +1,18 @@
+{
+  "checks": [
+    "Queued state filters, locks review, and allows cancellation with persistent manual edits",
+    "Failed state shows safe attempt history; explicit retry completes through the hosted worker and refreshes fields",
+    "Processing state fits mobile and cancellation invalidates the persisted lease",
+    "Real process restart reclaims expired work and retains abandoned and successful attempt records"
+  ],
+  "pageErrors": [],
+  "stateSetup": "Synthetic persisted failures/leases injected while isolated test app stopped",
+  "desktop": [
+    1440,
+    900
+  ],
+  "mobile": [
+    390,
+    844
+  ]
+}

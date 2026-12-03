@@ -18,6 +18,7 @@ def upload(page,path,mime='application/pdf'):
  page.locator('input[type=file]').set_input_files({'name':Path(path).name,'mimeType':mime,'buffer':Path(path).read_bytes()})
  expect(page.get_by_role('dialog')).not_to_be_visible(timeout=15000)
  expect(page.locator('#SupplierName')).to_be_visible()
+ expect(page.locator('#SupplierName')).to_be_enabled(timeout=15000)
 with sync_playwright() as p:
  browser=p.chromium.launch(executable_path=os.environ.get('INVOICEDESK_CHROMIUM','/usr/bin/chromium'),headless=True,args=['--no-sandbox'])
  ctx=browser.new_context(viewport={'width':1440,'height':900},accept_downloads=True)

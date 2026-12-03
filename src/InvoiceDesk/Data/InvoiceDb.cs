@@ -12,8 +12,17 @@ public class InvoiceDb(DbContextOptions<InvoiceDb> options) : DbContext(options)
     public DbSet<ActivityEvent> Activity => Set<ActivityEvent>();
     public DbSet<CsvSnapshot> Exports => Set<CsvSnapshot>();
 
+    public DbSet<ExtractionJob> Jobs => Set<ExtractionJob>();
+    public DbSet<ExtractionAttempt> Attempts => Set<ExtractionAttempt>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<ExtractionJob>().HasIndex(x => x.InvoiceId).IsUnique();
+        b.Entity<ExtractionJob>().HasIndex(x => new { x.State, x.NextAttemptUtc });
+        b.Entity<ExtractionJob>().HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId);
+        b.Entity<ExtractionJob>().HasOne<InvoiceRevision>().WithMany().HasForeignKey(x => x.RevisionId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ExtractionAttempt>().HasOne<ExtractionJob>().WithMany().HasForeignKey(x => x.JobId);
+        b.Entity<ExtractionAttempt>().HasIndex(x => new { x.JobId, x.LeaseToken }).IsUnique();
         var cents = new ValueConverter<decimal, long>(v => Money.ToInteger(v, 100), v => v / 100m);
         var units = new ValueConverter<decimal, long>(v => Money.ToInteger(v, 10000), v => v / 10000m);
         b.Entity<Invoice>().HasIndex(x => x.FileHash).IsUnique();

@@ -64,3 +64,28 @@ public class CsvSnapshot
     public string Content { get; set; } = "";
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 }
+
+public class ExtractionJob
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid InvoiceId { get; set; }
+    public Guid RevisionId { get; set; }
+    public string State { get; set; } = "Queued";
+    public int Attempts { get; set; }
+    public DateTime NextAttemptUtc { get; set; }
+    public string LeaseToken { get; set; } = "";
+    public DateTime? LeaseExpiresUtc { get; set; }
+    public string ExpectedVersion { get; set; } = "";
+    public string ErrorCode { get; set; } = "";
+}
+
+public class ExtractionAttempt
+{
+    public long Id { get; set; }
+    public Guid JobId { get; set; }
+    public string LeaseToken { get; set; } = "";
+    public string ProviderKind { get; set; } = "Demo fixture";
+    public DateTime StartedUtc { get; set; }
+    public DateTime? EndedUtc { get; set; }
+    public string ResultCode { get; set; } = "Processing";
+}

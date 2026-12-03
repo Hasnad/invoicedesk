@@ -78,18 +78,19 @@ public sealed class Store : IDbContextFactory<InvoiceDb>, IAsyncDisposable
     public DataPaths Paths { get; }
     public InvoiceService Service { get; }
     public DemoExtractor Extractor { get; }
+    public ExtractionQueue Queue { get; }
     public Store()
     {
         var root = Path.Combine(Path.GetTempPath(), "invoicedesk-tests-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         Paths = new(root, Path.Combine(AppContext.BaseDirectory, "samples"));
         options = new DbContextOptionsBuilder<InvoiceDb>().UseSqlite($"Data Source={Paths.Database};Pooling=False;Default Timeout=10").Options;
-        Extractor = new DemoExtractor(Paths); Service = new(this, Paths, Extractor);
+        Extractor = new DemoExtractor(Paths); Service = new(this, Paths, TimeProvider.System); Queue = new(this, Extractor, TimeProvider.System, new());
     }
     public InvoiceDb CreateDbContext() => new(options);
     public async Task Init() { await using var db = CreateDbContext(); await db.Database.MigrateAsync(); }
     public async Task<UploadResult> Upload(string name = "northstar.pdf", string? displayName = null, string mime = "application/pdf")
-    { await using var s = File.OpenRead(Path.Combine(Paths.Samples, name)); return await Service.UploadAsync(s, displayName ?? name, mime); }
+    { await using var s = File.OpenRead(Path.Combine(Paths.Samples, name)); var result = await Service.UploadAsync(s, displayName ?? name, mime); await Queue.RunOneAsync(result.Id); return result; }
     public ValueTask DisposeAsync() { Directory.Delete(Paths.Root, recursive: true); return ValueTask.CompletedTask; }
 }
 
@@ -187,7 +188,7 @@ public class PersistenceTests
     [Fact]
     public async Task SeedIsIdempotentAndMixedCurrenciesRemainSeparate()
     {
-        await using var s = new Store(); await s.Init(); var seed = new DemoSeeder(s, s.Service, s.Extractor, s.Paths);
+        await using var s = new Store(); await s.Init(); var seed = new DemoSeeder(s, s.Service, s.Extractor, s.Paths, s.Queue);
         await seed.SeedAsync(); var all = await s.Service.ListAsync(); Assert.Equal(4, all.Count);
         var north = all.Single(x => x.Revisions.Single().Currency == "USD"); var input = Draft.From(north.Revisions.Single()); input.SupplierName = "Edited seed";
         await s.Service.SaveAsync(north.Id, input, north.Version, false); var count = (await s.Service.ActivityAsync()).Count;

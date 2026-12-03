@@ -9,6 +9,7 @@ Built with **.NET 10, Blazor Server, Entity Framework Core, and SQLite**. The wo
 ## Features
 
 - **Document intake:** PDF validation, storage outside the web root, and SHA-256 duplicate detection.
+- **Background extraction:** persisted jobs, expiring worker leases, bounded retries, cancellation, manual recovery, and attempt history.
 - **Invoice workspace:** supplier and invoice search, state and currency filters, date sorting, pagination, and dashboard summaries.
 - **Side-by-side review:** source PDF alongside editable supplier details, dates, line items, tax, discounts, and totals.
 - **Financial validation:** required-field checks, explicit rounding rules, supported-currency validation, and highlighted discrepancies.
@@ -40,6 +41,7 @@ The Cedar Office sample preserves the document's EUR 65.00 total while identifyi
 | --- | --- |
 | Monetary precision | C# `decimal` values mapped to scaled SQLite integers, with precision, range, and overflow checks. |
 | Arithmetic | Line totals rounded to two decimals using midpoint-away-from-zero; subtotal and invoice total checked for exact agreement. |
+| Background processing | Atomic job claims, expiring leases, stale-worker protection, and bounded recovery on restart. |
 | Concurrency | Application-managed version tokens and conditional EF updates prevent stale writes. |
 | Transactional approval | Validation, revision locking, CSV snapshot creation, and the activity event commit together. |
 | Revision history | Reopening creates a new draft while preserving earlier approved data and export bytes. |
@@ -89,12 +91,12 @@ dotnet build --no-restore -c Release
 dotnet test --no-restore -c Release
 ```
 
-Recorded verification includes **30 passing automated tests** and **15 passing browser workflow groups**, reproduced from a clean checkout. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
+Recorded verification includes **45 passing automated tests**, **15 browser workflow groups**, and **four queue/restart browser groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
 
-Tests use real temporary SQLite databases and cover monetary rules, approval rejection, concurrent updates, duplicate intake, immutable exports, CSV escaping, PDF validation, and seed persistence. Browser checks exercise the complete review workflow, downloads, stale tabs, filters, pagination, and keyboard navigation.
+Tests use real temporary SQLite databases and cover monetary rules, approval rejection, concurrent updates, duplicate intake, immutable exports, CSV escaping, PDF validation, and seed persistence. Queue tests use real SQLite and a fake clock to exercise retries, competing claims, cancellation, and lease recovery. Browser checks exercise the complete review workflow, downloads, stale tabs, filters, pagination, and keyboard navigation.
 
-[Verification report](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
+[Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
 
 ## Scope
 
-The current release is a single-user local application supporting unencrypted PDFs up to 10 MiB and 10 pages. Authentication, live OCR/AI extraction, durable background processing, and webhook delivery are outside this release.
+The current release is a single-user local application supporting unencrypted PDFs up to 10 MiB and 10 pages. Authentication, live OCR/AI extraction, image intake, and webhook delivery are outside this release.

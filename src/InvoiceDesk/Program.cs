@@ -32,6 +32,10 @@ builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(P
 builder.Services.AddDbContextFactory<InvoiceDb>(o => o.UseSqlite($"Data Source={paths.Database};Default Timeout=10"));
 builder.Services.AddSingleton<DemoExtractor>();
 builder.Services.AddSingleton<IInvoiceExtractor>(sp => sp.GetRequiredService<DemoExtractor>());
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ExtractionRetryPolicy>();
+builder.Services.AddSingleton<ExtractionQueue>();
+builder.Services.AddHostedService<ExtractionWorker>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<DemoSeeder>();
 var app = builder.Build();
