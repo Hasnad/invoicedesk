@@ -35,3 +35,7 @@ Build InvoiceDesk into a credible, attractive public portfolio project. Read `SP
 ## Finish each milestone
 
 Report what changed, exact checks run and results, remaining limitations, and the next milestone. Include verified local run instructions. If a dependency or tool is unavailable, record the limitation and proceed with independent work without fabricating a result.
+
+## Feature delivery
+
+When the user requests sequential feature work, follow `docs/ROADMAP.md` and `CONTRIBUTING.md`. Each issue gets its own branch and PR. Link the issue, record actual checks, review the diff, and merge only after CI succeeds for the exact head. The authorized roadmap includes later milestones and local Compose/n8n setup; M1-only restrictions apply to M1, not to explicitly requested later feature work. Do not bypass GitHub protection rules or describe an independent review as completed when none occurred.

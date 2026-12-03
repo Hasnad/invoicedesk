@@ -1,0 +1,29 @@
+# Feature delivery roadmap
+
+Owner: [Syed Hasnad Jami / @Hasnad](https://github.com/Hasnad). Parent tracker: [#1](https://github.com/Hasnad/invoicedesk/issues/1).
+
+Features are delivered sequentially through issue-linked pull requests. Existing invoice review, monetary rules, draft concurrency, and immutable CSV exports remain regression requirements.
+
+| Order | Issue | Feature | Depends on | Status / evidence |
+| --- | --- | --- | --- | --- |
+| 1 | [#2](https://github.com/Hasnad/invoicedesk/issues/2) | PR workflow and CI | Existing application | In progress |
+| 2 | [#3](https://github.com/Hasnad/invoicedesk/issues/3) | Local Docker Compose: app, n8n, PostgreSQL | #2 | Planned |
+| 3 | [#4](https://github.com/Hasnad/invoicedesk/issues/4) | Durable extraction jobs and recovery | #2 | Planned |
+| 4 | [#5](https://github.com/Hasnad/invoicedesk/issues/5) | Image intake and optional structured extraction | #4 | Planned |
+| 5 | [#6](https://github.com/Hasnad/invoicedesk/issues/6) | Identity, roles, and workspace isolation | #4, #5 | Planned |
+| 6 | [#7](https://github.com/Hasnad/invoicedesk/issues/7) | Signed outbox and local n8n delivery | #3, #6 | Planned |
+| 7 | [#8](https://github.com/Hasnad/invoicedesk/issues/8) | Purchase-order matching and business duplicates | #6 | Planned |
+| 8 | [#9](https://github.com/Hasnad/invoicedesk/issues/9) | Restricted public-demo mode and release checks | #5, #6, #7 | Planned |
+| 9 | [#10](https://github.com/Hasnad/invoicedesk/issues/10) | Portfolio evidence and walkthrough | Verified features | Planned |
+
+## Delivery gates
+
+- Acceptance criteria and tests are recorded in each issue and PR.
+- CI must pass for the exact PR head before a squash merge closes the issue.
+- Local Compose includes only generated development secrets, synthetic examples, and persistent local storage. Bringing up n8n is separate from verifying an invoice delivery workflow.
+- Provider-backed extraction is optional and requires deliberate configuration. No paid request is needed for automated verification.
+- Public-demo restrictions can be implemented locally; publishing to a public host is a separate action requiring a specified destination.
+
+## Original milestones
+
+[TASKS.md](../TASKS.md) retains the original M1–M4 acceptance checklist. This roadmap splits that work into smaller feature branches and adds purchase-order matching. Current user-authorized scope includes the features above, CI, Docker Compose, and local n8n setup.

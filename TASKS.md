@@ -19,7 +19,7 @@ Goal: a reviewer can upload a known sample, inspect and correct fields, approve,
 - [x] Run restore/build/tests and the complete sample workflow; verify mobile layout and keyboard access.
 - [x] Update README with verified setup and actual screenshots if browser tooling is available; otherwise record that screenshot verification remains blocked.
 
-Stop after M1 and report remaining work. Public deployment is not part of M1.
+M1 is delivered. Further authorized work follows the issue-linked sequence in [docs/ROADMAP.md](docs/ROADMAP.md). Public deployment requires a specified destination.
 
 ## M2 — Durable extraction and optional live AI
 
