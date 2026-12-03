@@ -1,95 +1,92 @@
 # InvoiceDesk
 
-A local invoice review workspace built with .NET 10, Blazor Server, EF Core, and SQLite. Upload a synthetic PDF, review candidate fields beside the source, correct arithmetic, approve a revision, and download its immutable CSV snapshot.
+An invoice review application for turning incoming PDFs into validated, approved records and traceable CSV exports.
 
-**M1 is implemented. Trusted local use only; no API keys or provider accounts.** Extraction is simulated for exact packaged fixture hashes. Unknown PDFs start with empty fields and require manual entry. There is no live AI, authentication, webhook delivery, background worker, or public deployment in M1.
+Built with **.NET 10, Blazor Server, Entity Framework Core, and SQLite**. The workflow combines document intake, editable invoice data, financial validation, revision control, and an activity trail in a responsive workspace.
 
-InvoiceDesk is a working title; brand uniqueness has not been verified. All bundled suppliers, addresses, and documents are fictional. No client invoices or proprietary workflow exports are included.
+![Invoice inbox](docs/screenshots/inbox-desktop.png)
 
-## Run from a clean checkout
+## Features
 
-Install the .NET **10.0.404** SDK selected by `global.json` (latest patch in that feature band is allowed). The tested runtime and EF Core packages are **10.0.15**. Git and access to NuGet are needed for initial restore. A PDF-capable browser such as Chromium is recommended.
+- **Document intake:** PDF validation, storage outside the web root, and SHA-256 duplicate detection.
+- **Invoice workspace:** supplier and invoice search, state and currency filters, date sorting, pagination, and dashboard summaries.
+- **Side-by-side review:** source PDF alongside editable supplier details, dates, line items, tax, discounts, and totals.
+- **Financial validation:** required-field checks, explicit rounding rules, supported-currency validation, and highlighted discrepancies.
+- **Approval and revisions:** locked approved records, stale-edit protection, and reopening as a new draft revision.
+- **Traceable exports:** immutable CSV snapshots, spreadsheet-formula protection, and timestamped activity for review and export actions.
 
-Run these commands from the repository root:
+The sample workflow runs without external services or API keys. Packaged PDFs use deterministic extraction based on exact file hashes; other PDFs open with empty fields for manual entry. All included invoices and suppliers are fictional.
+
+<details>
+<summary>Review and export screenshots</summary>
+
+### Invoice review
+
+The Cedar Office sample preserves the document's EUR 65.00 total while identifying the expected EUR 60.00 result.
+
+![Invoice review with a totals discrepancy](docs/screenshots/review-issue-desktop.png)
+
+### Approved revision and export history
+
+![Approved revision and CSV activity](docs/screenshots/approved-export-desktop.png)
+
+[Mobile review](docs/screenshots/review-mobile.png) · [Dashboard](docs/screenshots/overview-desktop.png)
+
+</details>
+
+## Engineering
+
+| Concern | Implementation |
+| --- | --- |
+| Monetary precision | C# `decimal` values mapped to scaled SQLite integers, with precision, range, and overflow checks. |
+| Arithmetic | Line totals rounded to two decimals using midpoint-away-from-zero; subtotal and invoice total checked for exact agreement. |
+| Concurrency | Application-managed version tokens and conditional EF updates prevent stale writes. |
+| Transactional approval | Validation, revision locking, CSV snapshot creation, and the activity event commit together. |
+| Revision history | Reopening creates a new draft while preserving earlier approved data and export bytes. |
+| Database lifetime | A separate context per operation through `IDbContextFactory`; no shared context across Blazor circuits. |
+| Currency handling | BDT, USD, EUR, and GBP remain explicit throughout storage, validation, summaries, and exports. |
+
+The solution contains one application project organized by feature and one test project. [Engineering notes](docs/ENGINEERING.md) cover the implementation decisions in detail.
+
+## Getting started
+
+**Requirements:** .NET SDK **10.0.404** or a compatible patch selected by `global.json`, and access to NuGet for package restore.
 
 ```sh
+git clone https://github.com/Hasnad/invoicedesk.git
+cd invoicedesk
+
 dotnet tool restore
 dotnet restore --locked-mode
 dotnet ef database update --project src/InvoiceDesk
 dotnet run --project src/InvoiceDesk --no-launch-profile --urls http://127.0.0.1:3000
 ```
 
-Open **http://127.0.0.1:3000/invoices**. Startup applies the committed EF migrations and idempotently seeds four invoices. The explicit migration command above is verified and useful before startup; there is no `EnsureCreated` shortcut and no separate seed command to guess. Stop with Ctrl+C.
+The application is available at **http://127.0.0.1:3000/invoices**. Startup applies migrations and seeds four sample invoices. Drafts, approvals, and activity persist across restarts.
 
-Default data lives in `src/InvoiceDesk/App_Data/`: a SQLite database and a `documents/` directory outside `wwwroot`. It is ignored by Git. To choose another directory, set `InvoiceDesk__DataDirectory` to an absolute path before running the app. No API credentials or environment file are required. `appsettings.Example.json` documents the optional path configuration.
+Local data is stored in `src/InvoiceDesk/App_Data/`, outside the web root and excluded from Git. The optional `InvoiceDesk__DataDirectory` environment variable sets an alternative storage location.
 
-To get a fresh demo, **stop the application first**, then move `src/InvoiceDesk/App_Data` to a backup location. Restarting creates a new local database and synthetic files. Existing invoices and corrections are preserved on normal restarts.
+### Sample workflow
 
-## Try the workflow
+1. Open **Cedar Office / CO-2026-072** to inspect its totals discrepancy.
+2. Correct the total from **EUR 65.00** to **EUR 60.00**, save, and approve.
+3. Download the CSV and inspect the recorded activity. Reopening creates a new revision without changing the approved export.
 
-1. Open **Cedar Office / CO-2026-072**. The source and fixture candidate both preserve the incorrect EUR 65.00 total. The validation issue explains that 50.00 + 10.00 − 0.00 is **60.00**. Approval is blocked.
-2. Correct Total to 60.00, save the draft, and reload. Your correction persists. Approve to lock revision 1.
-3. Download CSV. The file uses approved values, and the activity trail records the returned snapshot.
-4. Reopen as a new revision and edit it. The earlier approved CSV remains available and unchanged.
-5. Download the **Northstar sample** beside Upload, then upload those exact bytes. The seeded invoice opens instead of creating a duplicate; saved corrections are not overwritten.
-6. Upload `samples/unknown.pdf`. Its visible content is not simulated into the form: every candidate field is empty, with a manual-entry explanation. Fill the supplier, invoice details, and line items; use **Use calculated totals**, then save or approve.
-7. Open an invoice in two tabs. Save one tab, then try to save the other. The stale tab keeps its text and explains how to reload the latest revision.
+The other samples cover valid invoices, a missing supplier, duplicate uploads, and manual entry for an unrecognized PDF.
 
-| Synthetic source | Candidate outcome |
-| --- | --- |
-| Northstar Studio / NS-2026-104 | USD 330.00, valid draft |
-| Harbor Services / HS-2026-018 | BDT 4,625.00, seeded approved |
-| Cedar Office / CO-2026-072 | EUR 65.00 preserved; expected 60.00 flagged |
-| Missing supplier / MS-2026-009 | GBP 80.00; approval requires supplier |
-| Unknown PDF / MP-2026-011 | Not seeded; empty manual-entry candidate on upload |
-
-The inbox supports supplier/number search, state/currency filters, received-date sorting, and eight-row pagination. Returning from review preserves the inbox query. Overview summaries group amounts by currency. Activity shows UTC timestamps, actor, result, and revision.
-
-## Verify
+## Tests and verification
 
 ```sh
-dotnet build --no-restore
-dotnet test --no-restore
-dotnet ef migrations has-pending-model-changes --project src/InvoiceDesk
+dotnet build --no-restore -c Release
+dotnet test --no-restore -c Release
 ```
 
-The automated suite uses temporary **real SQLite databases**, committed migrations, and the actual PDF parser. It covers rounding, precision/range rejection, missing fields, discrepancy correction, duplicate/racing intake, stale/racing saves, approved edit rejection, reopen, immutable/idempotent CSV snapshots, CSV quoting/formula neutralization, PDF validation, unsafe filenames, page limits, cancellation, and idempotent seeding.
+Recorded verification includes **30 passing automated tests** and **15 passing browser workflow groups**, reproduced from a clean checkout. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
 
-[Verification report](docs/VERIFICATION.md) records executed commands, browser results, environment limitations, and screenshot evidence. Tests are local results, not CI claims.
+Tests use real temporary SQLite databases and cover monetary rules, approval rejection, concurrent updates, duplicate intake, immutable exports, CSV escaping, PDF validation, and seed persistence. Browser checks exercise the complete review workflow, downloads, stale tabs, filters, pagination, and keyboard navigation.
 
-### Repeat the browser walkthrough
+[Verification report](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
 
-Optional development tools: Python with Playwright and a Chromium executable. The application itself needs neither Python nor Node. The script expects `/usr/bin/chromium` by default; change `INVOICEDESK_CHROMIUM` if needed.
+## Scope
 
-Start a **fresh, isolated** data directory on a second port, leaving your ordinary workspace untouched:
-
-```sh
-# POSIX shell; choose a new, empty directory.
-InvoiceDesk__DataDirectory="$(mktemp -d)" dotnet run --project src/InvoiceDesk --no-launch-profile --urls http://127.0.0.1:3100
-# In another terminal:
-python tools/verify_ui.py http://127.0.0.1:3100
-```
-
-It exercises the sample workflow, creates additional synthetic invoices to verify pagination, tests stale edits and navigation protection, downloads actual CSVs, and captures 1440×900 / 390×844 screens. It deliberately fails if the starting inbox is not the fresh four-invoice seed. The fixtures are already committed; regenerating them is optional with `python tools/generate_samples.py` and ReportLab 4.4.9.
-
-## Actual application screens
-
-These are captures from the running application with synthetic data, not generated mockups. The review screen shows the Cedar discrepancy; the focused export-history capture shows an approved Harbor revision and its CSV activity.
-
-![Invoice inbox](docs/screenshots/inbox-desktop.png)
-
-![Review with a totals issue](docs/screenshots/review-issue-desktop.png)
-
-![Approved invoice and CSV activity](docs/screenshots/approved-export-desktop.png)
-
-Additional mobile and overview captures are in `docs/screenshots/`.
-
-## Engineering decisions and limits
-
-[Engineering notes](docs/ENGINEERING.md) explain integer-scaled storage, checked decimal arithmetic, concurrency, approval transactions, fixture boundaries, and CSV escaping. Text cells are quoted and formula-like input is prefixed with a single quote; numeric columns remain invariant numbers. Dates are date-only; operational timestamps are UTC.
-
-M1 accepts unencrypted PDFs only, up to 10 MiB and 10 pages. Images are rejected. All four supported currencies have two decimal minor units. Negative credit notes, currency conversion, accounting-policy interpretation, and large-scale inbox querying are outside this demo. PDF rendering depends on browser support; **Open original** offers the full native viewer.
-
-Do not expose M1 on an unrestricted public host: its document, export, and upload flow has no authentication. M2 adds durable jobs and optional live extraction; M3 adds access control and reliable webhook delivery; M4 adds public-demo restrictions, CI, containers, and release preparation. See [TASKS.md](TASKS.md). None of those later milestones is implemented or implied by these screenshots.
-
-The owner has not selected a license; no license grant is assumed.
+The current release is a single-user local application supporting unencrypted PDFs up to 10 MiB and 10 pages. Authentication, live OCR/AI extraction, durable background processing, and webhook delivery are outside this release.
