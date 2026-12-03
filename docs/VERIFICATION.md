@@ -71,14 +71,14 @@ During verification, static-asset loading outside the Development profile, newly
 
 - [Populated inbox, desktop](screenshots/inbox-desktop.png) — fresh four-invoice seed.
 - [Totals discrepancy review, desktop](screenshots/review-issue-desktop.png) — original EUR 65.00 and highlighted expected EUR 60.00.
-- [Approved revision and CSV history, desktop](screenshots/approved-export-desktop.png) — corrected Cedar revision with immutable snapshot history.
+- [Approved revision and CSV history, desktop](screenshots/approved-export-desktop.png) — focused capture of the approved Harbor revision and its CSV activity.
 - [Inbox, mobile](screenshots/inbox-mobile.png) — the nine-invoice pagination scenario.
 - [Review, mobile](screenshots/review-mobile.png).
 - [Overview, desktop](screenshots/overview-desktop.png) and [mobile](screenshots/overview-mobile.png).
 - [Activity, mobile](screenshots/activity-mobile.png).
 - [Empty search](screenshots/empty-search-desktop.png).
 
-Screens were captured from actual Chromium rendering. Browser screen capture is not a measured model-accuracy result or a full accessibility certification.
+Screens were captured from actual Chromium rendering. The export-history capture focuses on the application panels to avoid native PDF-plugin artifacts in full-page captures. Browser screen capture is not a measured model-accuracy result or a full accessibility certification.
 
 ## External blocker and remaining boundaries
 

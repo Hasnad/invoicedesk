@@ -74,7 +74,7 @@ It exercises the sample workflow, creates additional synthetic invoices to verif
 
 ## Actual application screens
 
-These are captures from the running application with synthetic data, not generated mockups. The review/export screenshots show successive stages of the documented Cedar correction.
+These are captures from the running application with synthetic data, not generated mockups. The review screen shows the Cedar discrepancy; the focused export-history capture shows an approved Harbor revision and its CSV activity.
 
 ![Invoice inbox](docs/screenshots/inbox-desktop.png)
 

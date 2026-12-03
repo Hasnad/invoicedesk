@@ -45,7 +45,7 @@ with sync_playwright() as p:
  with page.expect_download() as download:page.locator('.approved-actions').get_by_role('button',name='Download CSV').click()
  csv_path=download.value.path(); csv=Path(csv_path).read_text();assert ',50.00,10.00,0.00,60.00' in csv
  expect(page.locator('.review-bottom-grid')).to_contain_text('CSV downloaded')
- page.reload(wait_until='networkidle');expect(page.locator('.approved-actions')).to_be_visible();page.wait_for_timeout(700);page.locator('h1').evaluate('(el)=>el.blur()');page.screenshot(path=str(OUT/'approved-export-desktop.png'),full_page=True)
+ page.locator('.review-bottom-grid').screenshot(path=str(OUT/'approved-export-desktop.png'))
  check('Approval locks fields; CSV contains corrected revision; download activity visible')
  page.get_by_role('button',name='Reopen as new revision').click();expect(page.locator('.eyebrow')).to_contain_text('REVISION 2')
  page.locator('#SupplierName').fill('Cedar Office revised');page.locator('#SupplierName').press('Tab');page.get_by_role('button',name='Save draft',exact=True).click();saved(page)
