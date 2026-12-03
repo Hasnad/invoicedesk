@@ -34,3 +34,19 @@ jobs:
           name: test-results
           path: TestResults/*.trx
           if-no-files-found: ignore
+
+  compose:
+    name: Local stack smoke test
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: python3 tools/local_setup.py --start
+      - run: python3 tools/verify_compose.py --recreate
+      - name: Stack status
+        if: always()
+        run: docker compose --env-file .env.local ps
+      - name: Cleanup
+        if: always()
+        run: docker compose --env-file .env.local down --volumes

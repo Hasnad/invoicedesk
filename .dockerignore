@@ -1,0 +1,10 @@
+.git
+.github
+**/bin
+**/obj
+**/App_Data
+**/TestResults
+.env*
+!/.env.example
+docs/screenshots
+tests
