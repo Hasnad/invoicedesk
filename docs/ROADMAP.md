@@ -7,7 +7,7 @@ Features are delivered sequentially through issue-linked pull requests. Existing
 | Order | Issue | Feature | Depends on | Status / evidence |
 | --- | --- | --- | --- | --- |
 | 1 | [#2](https://github.com/Hasnad/invoicedesk/issues/2) | PR workflow and CI | Existing application | Merged: [PR #11](https://github.com/Hasnad/invoicedesk/pull/11), CI passed |
-| 2 | [#3](https://github.com/Hasnad/invoicedesk/issues/3) | Local Docker Compose: app, n8n, PostgreSQL | #2 | In progress |
+| 2 | [#3](https://github.com/Hasnad/invoicedesk/issues/3) | Local Docker Compose: app, n8n, PostgreSQL | #2 | [PR #12](https://github.com/Hasnad/invoicedesk/pull/12) · local stack and persistence verified |
 | 3 | [#4](https://github.com/Hasnad/invoicedesk/issues/4) | Durable extraction jobs and recovery | #2 | Planned |
 | 4 | [#5](https://github.com/Hasnad/invoicedesk/issues/5) | Image intake and optional structured extraction | #4 | Planned |
 | 5 | [#6](https://github.com/Hasnad/invoicedesk/issues/6) | Identity, roles, and workspace isolation | #4, #5 | Planned |
