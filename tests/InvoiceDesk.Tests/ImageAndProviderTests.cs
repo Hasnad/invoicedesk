@@ -229,7 +229,7 @@ public class StructuredProviderTests
             "refusal" => "{\"status\":\"completed\",\"output\":[{\"type\":\"message\",\"role\":\"assistant\",\"content\":[{\"type\":\"refusal\",\"refusal\":\"private body\"}]}]}",
             "incomplete" => "{\"status\":\"incomplete\",\"output\":[]}",
             "tool-call" => "{\"status\":\"completed\",\"output\":[{\"type\":\"function_call\"}]}",
-            _ => "{\"status\":9,\"output\":[]}" 
+            _ => "{\"status\":9,\"output\":[]}"
         };
         using var client = new HttpClient(new Handler((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body) })));
         var ex = await Assert.ThrowsAsync<ExtractionFailure>(() => new OpenAiExtractor(client, Options()).ExtractAsync(Input(s)));
