@@ -20,13 +20,13 @@ else
             @foreach (var invoice in invoices.Where(i => i.ExtractionState == "NeedsReview" && Current(i).State == "Draft").Take(5))
             {
                 var r = Current(invoice); var issues = Money.Validate(Draft.From(r));
-                <a class="queue-row" href="/invoices/@invoice.Id"><span class="document-icon" aria-hidden="true">▤</span><div class="queue-name"><strong>@(r.SupplierName.Length > 0 ? r.SupplierName : "Supplier missing")</strong><small>@(r.InvoiceNumber.Length > 0 ? r.InvoiceNumber : "Manual entry")</small></div><div class="queue-amount"><strong>@r.Currency @r.Total.ToString("N2")</strong><StatusBadge ExtractionState="@invoice.ExtractionState" Issues="issues.Count" /></div><span aria-hidden="true">›</span></a>
+                <a class="queue-row" href="/invoices/@invoice.Id"><span class="document-icon" aria-hidden="true">▤</span><div class="queue-name"><strong>@(r.SupplierName.Length > 0 ? r.SupplierName : "Supplier missing")</strong><small>@(r.InvoiceNumber.Length > 0 ? r.InvoiceNumber : "Manual entry")</small></div><div class="queue-amount"><strong>@r.Currency @r.Total?.ToString("N2")</strong><StatusBadge ExtractionState="@invoice.ExtractionState" Issues="issues.Count" /></div><span aria-hidden="true">›</span></a>
             }
         </section>
         <section class="panel"><div class="section-head"><div><h2>Approved by currency</h2><p>Separate currencies. Clear totals.</p></div></div>
             @if (!revisions.Any(x => x.State == "Approved")) { <div class="empty">No approved totals yet.</div> }
             @foreach (var group in revisions.Where(x => x.State == "Approved").GroupBy(x => x.Currency))
-            { <div class="currency-row"><span class="currency-icon">@group.Key</span><div><strong>@group.Sum(x => x.Total).ToString("N2")</strong><small>@group.Count() approved invoice(s)</small></div></div> }
+            { <div class="currency-row"><span class="currency-icon">@group.Key</span><div><strong>@group.Sum(x => x.Total)!.Value.ToString("N2")</strong><small>@group.Count() approved invoice(s)</small></div></div> }
             <div class="panel-note">Amounts reflect current approved revisions. No foreign-exchange conversion is applied.</div>
         </section>
     </div>

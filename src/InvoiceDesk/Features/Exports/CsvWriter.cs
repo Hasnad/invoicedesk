@@ -22,7 +22,7 @@ public static class CsvWriter
     }
     public static string Build(InvoiceRevision r)
     {
-        static string N(decimal x, string format = "0.00") => x.ToString(format, CultureInfo.InvariantCulture);
+        static string N(decimal? x, string format = "0.00") => (x ?? throw new InvalidOperationException("Approved values cannot be missing.")).ToString(format, CultureInfo.InvariantCulture);
         var rows = new List<string> { "revision,supplier,supplier_email,invoice_number,invoice_date,due_date,currency,description,quantity,unit_price,line_total,subtotal,tax,discount,total" };
         foreach (var line in r.Lines.OrderBy(x => x.Position))
             rows.Add(string.Join(",", r.Number.ToString(CultureInfo.InvariantCulture), Text(r.SupplierName), Text(r.SupplierEmail),

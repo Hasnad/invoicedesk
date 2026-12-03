@@ -10,7 +10,7 @@
     "Exact Northstar PDF re-upload opens the existing record",
     "Unknown PDF shows empty manual entry; no invented extraction",
     "Manual-entry invoice can be completed, calculated, and approved",
-    "Unsupported upload reports useful error; Escape closes modal and it reopens on the same page",
+    "Malformed image upload reports useful error; Escape closes modal and it reopens on the same page",
     "Nine persisted invoices paginate across two pages",
     "Empty search has a working clear-filters action",
     "390\u00d7844 inbox, overview, activity, and review fit; menu and form keyboard navigation work",

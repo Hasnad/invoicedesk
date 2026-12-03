@@ -21,12 +21,12 @@ public class ExtractionTests
     }
     private sealed class Extractor(Func<CancellationToken, Task<ExtractionResult>> run) : IInvoiceExtractor
     {
-        public Task<ExtractionResult> ExtractAsync(string hash, CancellationToken ct = default) => run(ct);
+        public Task<ExtractionResult> ExtractAsync(ExtractionInput input, CancellationToken ct = default) => run(ct);
     }
-    private static ExtractionQueue Queue(Store s, Clock clock, IInvoiceExtractor? extractor = null) => new(s, extractor ?? s.Extractor, clock, new Delays());
+    private static ExtractionQueue Queue(Store s, Clock clock, IInvoiceExtractor? extractor = null) => new(s, extractor ?? s.Extractor, clock, new Delays(), s.Paths);
     private static async Task<Guid> Enqueue(Store s, Clock clock)
     {
-        var service = new InvoiceService(s, s.Paths, clock);
+        var service = new InvoiceService(s, s.Paths, clock, new());
         await using var stream = File.OpenRead(Path.Combine(s.Paths.Samples, "northstar.pdf"));
         return (await service.UploadAsync(stream, "northstar.pdf", "application/pdf")).Id;
     }
@@ -39,10 +39,11 @@ public class ExtractionTests
         await using (var db = s.CreateDbContext())
         {
             await db.GetService<IMigrator>().MigrateAsync("20261203204341_InitialLocalDemo");
-            var invoice = new Invoice { FileHash = "existing-reviewed-document", ExtractionState = "NeedsReview" };
-            var revision = new InvoiceRevision { InvoiceId = invoice.Id };
-            RulesTests.Valid().Apply(revision); invoice.Revisions.Add(revision); db.Invoices.Add(invoice);
-            await db.SaveChangesAsync(); id = invoice.Id;
+            id = Guid.NewGuid(); var revisionId = Guid.NewGuid(); var lineId = Guid.NewGuid();
+            // Populate the old schema directly: the current EF model includes newer columns.
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO Invoices (Id,FileHash,StoredKey,OriginalName,ReceivedUtc,ExtractionState,ExtractionKind,PageCount,CurrentRevision,Version) VALUES ({id},'existing-reviewed-document','','',{DateTime.UtcNow},'NeedsReview','Demo extraction',1,1,'legacy-version')");
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO Revisions (Id,InvoiceId,Number,State,SupplierName,SupplierEmail,InvoiceNumber,InvoiceDate,Currency,Subtotal,Tax,Discount,Total) VALUES ({revisionId},{id},1,'Draft','Fictional Works','billing@works.example','FW-01','2026-10-01','USD',101,0,0,101)");
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO Lines (Id,RevisionId,Position,Description,Quantity,UnitPrice,LineTotal) VALUES ({lineId},{revisionId},0,'Consulting',10000,10050,101)");
             await db.Database.MigrateAsync();
         }
         var d = (await s.Service.GetAsync(id))!;

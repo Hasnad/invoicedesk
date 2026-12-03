@@ -10,10 +10,10 @@ public class Draft
     public DateOnly? InvoiceDate { get; set; }
     public DateOnly? DueDate { get; set; }
     public string Currency { get; set; } = "";
-    public decimal Subtotal { get; set; }
-    public decimal Tax { get; set; }
-    public decimal Discount { get; set; }
-    public decimal Total { get; set; }
+    public decimal? Subtotal { get; set; }
+    public decimal? Tax { get; set; }
+    public decimal? Discount { get; set; }
+    public decimal? Total { get; set; }
     public List<DraftLine> Lines { get; set; } = [];
 
     public static Draft From(InvoiceRevision r) => new()
@@ -54,9 +54,9 @@ public class Draft
 public class DraftLine
 {
     public string Description { get; set; } = "";
-    public decimal Quantity { get; set; }
-    public decimal UnitPrice { get; set; }
-    public decimal LineTotal { get; set; }
+    public decimal? Quantity { get; set; }
+    public decimal? UnitPrice { get; set; }
+    public decimal? LineTotal { get; set; }
 }
 
 public record Issue(string Field, string Message);
@@ -73,8 +73,8 @@ public static class Money
         if (scaled != decimal.Truncate(scaled)) throw new InvoiceException("Amount has unsupported decimal precision.");
         return checked((long)scaled);
     }
-    public static bool Fits(decimal value, int scale, decimal max = MaxAmount) =>
-        value >= 0 && value <= max && decimal.Truncate(value * scale) == value * scale;
+    public static bool Fits(decimal? value, int scale, decimal max = MaxAmount) =>
+        value is decimal v && v >= 0 && v <= max && decimal.Truncate(v * scale) == v * scale;
 
     public static List<Issue> Validate(Draft d)
     {
@@ -102,7 +102,7 @@ public static class Money
             if (!Fits(l.LineTotal, 100)) Add($"Lines[{i}].LineTotal", "Use a nonnegative line total up to 1 billion, with up to 2 decimals.");
             if (Fits(l.Quantity, 10000, 1_000_000m) && Fits(l.UnitPrice, 10000))
             {
-                var expected = Round(checked(l.Quantity * l.UnitPrice));
+                var expected = Round(checked(l.Quantity!.Value * l.UnitPrice!.Value));
                 if (expected > MaxAmount || l.LineTotal != expected) Add($"Lines[{i}].LineTotal", $"Quantity × price should be {expected:0.00}.");
             }
         }
@@ -110,13 +110,13 @@ public static class Money
             if (!Fits(value, 100)) Add(name, "Use a nonnegative amount up to 1 billion, with up to 2 decimals. Credit notes are not supported.");
         if (arithmeticSafe && d.Lines.Count <= 100)
         {
-            var subtotal = d.Lines.Sum(x => Round(checked(x.Quantity * x.UnitPrice)));
+            var subtotal = d.Lines.Sum(x => Round(checked(x.Quantity!.Value * x.UnitPrice!.Value)));
             if (d.Subtotal != subtotal) Add("Subtotal", $"Rounded line totals should sum to {subtotal:0.00}.");
         }
         // Bound checks above make addition safe even for malformed drafts.
         if (Fits(d.Subtotal, 100) && Fits(d.Tax, 100) && Fits(d.Discount, 100))
         {
-            var total = d.Subtotal + d.Tax - d.Discount;
+            var total = d.Subtotal!.Value + d.Tax!.Value - d.Discount!.Value;
             if (d.Total != total || total < 0 || total > MaxAmount) Add("Total", $"Subtotal + tax − discount should be {total:0.00}.");
         }
         return issues;
@@ -127,8 +127,8 @@ public static class Money
         if (d.Lines.Count > 100 || d.SupplierName.Length > 200 || d.SupplierEmail.Length > 254 || d.InvoiceNumber.Length > 100 ||
             d.Currency.Length > 10 || d.Lines.Any(l => l.Description.Length > 500))
             throw new InvoiceException("The draft exceeds the field or 100-line limit.");
-        if (new[] { d.Subtotal, d.Tax, d.Discount, d.Total }.Any(x => !Fits(x, 100)) ||
-            d.Lines.Any(x => !Fits(x.Quantity, 10000, 1_000_000m) || !Fits(x.UnitPrice, 10000) || !Fits(x.LineTotal, 100)))
+        if (new[] { d.Subtotal, d.Tax, d.Discount, d.Total }.Any(x => x is not null && !Fits(x, 100)) ||
+            d.Lines.Any(x => (x.Quantity is not null && !Fits(x.Quantity, 10000, 1_000_000m)) || (x.UnitPrice is not null && !Fits(x.UnitPrice, 10000)) || (x.LineTotal is not null && !Fits(x.LineTotal, 100))))
             throw new InvoiceException("Draft not saved: use nonnegative amounts within the documented limits; totals allow 2 decimals and quantity/unit price allow 4.");
     }
 }

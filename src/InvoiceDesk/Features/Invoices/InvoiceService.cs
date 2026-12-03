@@ -4,14 +4,14 @@ using InvoiceDesk.Features.Exports;
 using InvoiceDesk.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.Sqlite;
-using UglyToad.PdfPig;
+using InvoiceDesk.Features.Extraction;
 
 namespace InvoiceDesk.Features.Invoices;
 
 public record UploadResult(Guid Id, bool Duplicate);
 public record InvoiceDetail(Invoice Invoice, InvoiceRevision Revision, List<ActivityEvent> Activity, List<InvoiceRevision> Revisions, List<CsvSnapshot> Exports, ExtractionJob? Job, List<ExtractionAttempt> Attempts);
 
-public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths paths, TimeProvider clock)
+public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths paths, TimeProvider clock, ExtractionOptions options)
 {
     public const int UploadLimit = 10 * 1024 * 1024;
     private static void Event(InvoiceDb db, Invoice i, string action, string result) =>
@@ -48,30 +48,18 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
         return new(invoice, invoice.Revisions.Single(x => x.Number == invoice.CurrentRevision), activities, invoice.Revisions, exports, job, attempts);
     }
 
-    public async Task<UploadResult> UploadAsync(Stream source, string filename, string contentType, CancellationToken ct = default)
+    public async Task<UploadResult> UploadAsync(Stream source, string filename, string contentType, CancellationToken ct = default, bool live = false)
     {
-        if (!Path.GetExtension(filename).Equals(".pdf", StringComparison.OrdinalIgnoreCase) || !contentType.Equals("application/pdf", StringComparison.OrdinalIgnoreCase))
-            throw new InvoiceException("M1 accepts PDF files only (.pdf and application/pdf). Images arrive in M2.");
+        if (live && !options.Ready) throw new InvoiceException("Live extraction is not configured. Use Demo mode or configure the server-side provider.");
         await using var buffer = new MemoryStream();
         var chunk = new byte[81920]; int count;
         while ((count = await source.ReadAsync(chunk, ct)) > 0)
         {
-            if (buffer.Length + count > UploadLimit) throw new InvoiceException("The PDF exceeds the 10 MiB upload limit.");
+            if (buffer.Length + count > UploadLimit) throw new InvoiceException("The document exceeds the 10 MiB upload limit.");
             await buffer.WriteAsync(chunk.AsMemory(0, count), ct);
         }
         var bytes = buffer.ToArray();
-        if (bytes.Length < 8 || !bytes.AsSpan(0, 5).SequenceEqual("%PDF-"u8)) throw new InvoiceException("This file does not have a valid PDF signature.");
-        int pages;
-        try
-        {
-            using var pdf = PdfDocument.Open(bytes, new ParsingOptions { UseLenientParsing = false });
-            pages = pdf.NumberOfPages;
-            if (pages is < 1 or > 10) throw new InvoiceException("Use a PDF with 1–10 pages.");
-            foreach (var page in pdf.GetPages()) _ = page.Width; // Force all page objects to parse before accepting.
-        }
-        catch (InvoiceException) { throw; }
-        catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
-        { throw new InvoiceException("The PDF is malformed, encrypted, or cannot be read safely. Use an unencrypted PDF."); }
+        var document = DocumentValidator.Validate(bytes, filename, contentType, ct);
 
         var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         await using var db = await factory.CreateDbContextAsync(ct);
@@ -86,20 +74,21 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
         var invoice = new Invoice
         {
             FileHash = hash,
-            StoredKey = Guid.NewGuid().ToString("N") + ".pdf",
+            StoredKey = Guid.NewGuid().ToString("N") + document.Extension,
             OriginalName = Path.GetFileName(filename.Replace('\\', '/'))[..Math.Min(Path.GetFileName(filename.Replace('\\', '/')).Length, 180)],
-            PageCount = pages,
+            PageCount = document.Pages,
+            ContentType = document.ContentType, PixelWidth = document.Width, PixelHeight = document.Height,
             ExtractionState = "Queued",
-            ExtractionKind = "Demo extraction queued"
+            ExtractionKind = live ? "Live extraction queued · OpenAI" : "Demo extraction queued"
         };
         var revision = new InvoiceRevision { InvoiceId = invoice.Id };
         invoice.Revisions.Add(revision);
         Directory.CreateDirectory(paths.Documents);
         var path = Path.Combine(paths.Documents, invoice.StoredKey);
         db.Invoices.Add(invoice);
-        Event(db, invoice, "PDF received", "Validated PDF stored outside the web root.");
-        db.Jobs.Add(new ExtractionJob { InvoiceId = invoice.Id, RevisionId = revision.Id, ExpectedVersion = invoice.Version, NextAttemptUtc = clock.GetUtcNow().UtcDateTime });
-        Event(db, invoice, "Extraction queued", "Durable demo job saved with intake. No fields extracted yet.");
+        Event(db, invoice, "Document received", "Validated document stored outside the web root.");
+        db.Jobs.Add(new ExtractionJob { InvoiceId = invoice.Id, RevisionId = revision.Id, ProviderKind = live ? "OpenAI" : "Demo fixture", Model = live ? options.Model : "", ExpectedVersion = invoice.Version, NextAttemptUtc = clock.GetUtcNow().UtcDateTime });
+        Event(db, invoice, "Extraction queued", live ? "Durable OpenAI job saved with explicit upload consent. No fields extracted yet." : "Durable demo job saved with intake. No fields extracted yet.");
         try { await File.WriteAllBytesAsync(path, bytes, ct); await db.SaveChangesAsync(ct); }
         catch (DbUpdateException)
         {

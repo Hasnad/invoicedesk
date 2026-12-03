@@ -9,13 +9,13 @@ public class DemoSeeder(IDbContextFactory<InvoiceDb> factory, InvoiceService ser
 {
     public async Task SeedAsync(CancellationToken ct = default)
     {
-        foreach (var fixture in (await extractor.FixturesAsync(ct)).Where(x => x.Expected is not null))
+        foreach (var fixture in (await extractor.FixturesAsync(ct)).Where(x => x.Expected is not null && x.Seed))
         {
             await using var db = await factory.CreateDbContextAsync(ct);
             // Existing records (including edits or reopens) must never be reseeded.
             if (await db.Invoices.AnyAsync(x => x.FileHash == fixture.Sha256, ct)) continue;
             await using var file = File.OpenRead(Path.Combine(paths.Samples, fixture.File));
-            var result = await service.UploadAsync(file, fixture.File, "application/pdf", ct);
+            var result = await service.UploadAsync(file, fixture.File, fixture.File.EndsWith(".png") ? "image/png" : fixture.File.EndsWith(".jpg") ? "image/jpeg" : "application/pdf", ct);
             if (!result.Duplicate) await queue.RunOneAsync(result.Id, ct);
             if (fixture.File == "harbor.pdf" && !result.Duplicate)
             {

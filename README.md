@@ -1,6 +1,6 @@
 # InvoiceDesk
 
-An invoice review application for turning incoming PDFs into validated, approved records and traceable CSV exports.
+An invoice review application for turning incoming PDFs and scanned images into validated, approved records and traceable CSV exports.
 
 Built with **.NET 10, Blazor Server, Entity Framework Core, and SQLite**. The workflow combines document intake, editable invoice data, financial validation, revision control, and an activity trail in a responsive workspace.
 
@@ -8,15 +8,16 @@ Built with **.NET 10, Blazor Server, Entity Framework Core, and SQLite**. The wo
 
 ## Features
 
-- **Document intake:** PDF validation, storage outside the web root, and SHA-256 duplicate detection.
+- **Document intake:** PDF/PNG/JPEG validation, decoded image limits, storage outside the web root, and SHA-256 duplicate detection.
 - **Background extraction:** persisted jobs, expiring worker leases, bounded retries, cancellation, manual recovery, and attempt history.
+- **Optional live extraction:** opt-in OpenAI structured candidates, server-side credentials, strict response checks, and visible provenance.
 - **Invoice workspace:** supplier and invoice search, state and currency filters, date sorting, pagination, and dashboard summaries.
-- **Side-by-side review:** source PDF alongside editable supplier details, dates, line items, tax, discounts, and totals.
+- **Side-by-side review:** source document alongside editable supplier details, dates, line items, tax, discounts, and totals.
 - **Financial validation:** required-field checks, explicit rounding rules, supported-currency validation, and highlighted discrepancies.
 - **Approval and revisions:** locked approved records, stale-edit protection, and reopening as a new draft revision.
 - **Traceable exports:** immutable CSV snapshots, spreadsheet-formula protection, and timestamped activity for review and export actions.
 
-The sample workflow runs without external services or API keys. Packaged PDFs use deterministic extraction based on exact file hashes; other PDFs open with empty fields for manual entry. All included invoices and suppliers are fictional.
+The sample workflow runs without external services or API keys. Recognized sample PDFs and images use deterministic extraction based on exact file hashes; other documents open with empty fields for manual entry. All included invoices and suppliers are fictional. Live mode requires explicit server configuration and a per-upload selection; the [extraction guide](docs/IMAGE_AND_LIVE_EXTRACTION.md) documents its boundaries and verification.
 
 <details>
 <summary>Review and export screenshots</summary>
@@ -41,6 +42,7 @@ The Cedar Office sample preserves the document's EUR 65.00 total while identifyi
 | --- | --- |
 | Monetary precision | C# `decimal` values mapped to scaled SQLite integers, with precision, range, and overflow checks. |
 | Arithmetic | Line totals rounded to two decimals using midpoint-away-from-zero; subtotal and invoice total checked for exact agreement. |
+| Missing values | Nullable quantities and amounts stay blank; approval requires explicit values rather than inferred zeros. |
 | Background processing | Atomic job claims, expiring leases, stale-worker protection, and bounded recovery on restart. |
 | Concurrency | Application-managed version tokens and conditional EF updates prevent stale writes. |
 | Transactional approval | Validation, revision locking, CSV snapshot creation, and the activity event commit together. |
@@ -91,12 +93,12 @@ dotnet build --no-restore -c Release
 dotnet test --no-restore -c Release
 ```
 
-Recorded verification includes **45 passing automated tests**, **15 browser workflow groups**, and **four queue/restart browser groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
+Recorded verification includes **89 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, and **six image/settings groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
 
 Tests use real temporary SQLite databases and cover monetary rules, approval rejection, concurrent updates, duplicate intake, immutable exports, CSV escaping, PDF validation, and seed persistence. Queue tests use real SQLite and a fake clock to exercise retries, competing claims, cancellation, and lease recovery. Browser checks exercise the complete review workflow, downloads, stale tabs, filters, pagination, and keyboard navigation.
 
-[Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
+[Image and live extraction](docs/IMAGE_AND_LIVE_EXTRACTION.md) · [Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
 
 ## Scope
 
-The current release is a single-user local application supporting unencrypted PDFs up to 10 MiB and 10 pages. Authentication, live OCR/AI extraction, image intake, and webhook delivery are outside this release.
+The current release is a single-user local application supporting documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. Authentication, workspace isolation, and webhook delivery are tracked in the [roadmap](docs/ROADMAP.md).

@@ -23,12 +23,12 @@ M1 is delivered. Further authorized work follows the issue-linked sequence in [d
 
 ## M2 — Durable extraction and optional live AI
 
-- [ ] Add image validation, resource limits, and safe image previews.
+- [x] Add image validation, resource limits, and safe image previews.
 - [x] Implement persistent jobs, atomic claim, expiring leases, bounded retries, and cancellation.
-- [ ] Add configurable live structured extraction; keep Demo mode as the default.
-- [ ] Validate provider output and display missing values and issues for human review.
+- [x] Add configurable live structured extraction; keep Demo mode as the default.
+- [x] Validate provider output and display missing values and issues for human review.
 - [x] Add demo worker failure, invalid candidate, restart, competing claim, and expired-lease tests.
-- [ ] Add live-provider schema/malformed response coverage with the optional provider.
+- [x] Add live-provider schema/malformed response coverage with the optional provider.
 - [x] Update UI to reflect processing states from persisted data.
 
 ## M3 — Reliable integration and access control
@@ -74,3 +74,8 @@ Issue #3 adds a pinned, non-root application image and loopback-only Compose ser
 ### 2026-12-04 — Durable extraction jobs
 
 Issue #4 moves extraction out of intake into a persisted SQLite queue with conditional claims, two-minute leases, fencing, four-attempt retry budgets, sanitized history, cancellation, manual retry, and draft protection. Added a backward-compatible migration and queued/processing/failed review controls. Locked restore, Release build (zero warnings/errors), all 45 tests, migration drift, and five fixture hashes passed. The 15 existing browser groups and four isolated queue/restart groups passed at desktop/mobile sizes with no page errors. [Design, commands, evidence, and limitations](docs/EXTRACTION_JOBS.md). Extraction remains simulated; optional image/live extraction remains issue #5, so M2 is not complete.
+
+
+### 2026-12-04 — Image intake and optional structured extraction
+
+Issue #5 adds validated PNG/JPEG intake and previews, three synthetic image fixtures, opt-in per-upload OpenAI extraction with server-side configuration, strict bounded response validation, and nullable amounts that cannot silently become zero. Existing PDFs, queued jobs, approvals and immutable CSVs upgrade without losing values. Locked restore and Release build passed with zero warnings/errors; all 89 tests, migration drift and eight fixture hashes passed. All 25 browser groups passed (15 workflow, four queue/restart, six image/settings). [Commands, screens, configuration, evidence and limits](docs/IMAGE_AND_LIVE_EXTRACTION.md). M2 implementation is delivered; all provider tests use fake HTTP and no paid calls were made, so live account/model compatibility and extraction quality remain unverified. Identity and workspace access are next in issue #6.

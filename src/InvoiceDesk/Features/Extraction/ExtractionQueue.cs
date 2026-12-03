@@ -1,10 +1,11 @@
 using InvoiceDesk.Data;
 using InvoiceDesk.Features.Invoices;
+using InvoiceDesk.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace InvoiceDesk.Features.Extraction;
 
-public enum ExtractionError { Unavailable, InvalidOutput, UnsupportedDocument, Timeout, InternalError }
+public enum ExtractionError { Unavailable, InvalidOutput, UnsupportedDocument, Timeout, InternalError, MissingCredentials, Refused, ProviderRejected }
 public sealed class ExtractionFailure(ExtractionError code, bool transient) : Exception("Extraction could not complete.")
 {
     public ExtractionError Code { get; } = code;
@@ -18,7 +19,7 @@ public class ExtractionRetryPolicy
 
 // Each operation owns its context. SQLite write transactions serialize claims; the conditional
 // UPDATE and fresh token also fence a contender which observed an earlier candidate.
-public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtractor extractor, TimeProvider clock, ExtractionRetryPolicy retry)
+public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtractor extractor, TimeProvider clock, ExtractionRetryPolicy retry, DataPaths paths)
 {
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
     public const int MaxAttempts = 4;
@@ -61,7 +62,7 @@ public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtra
         }
         job.State = invoice.ExtractionState = "Processing"; job.Attempts++;
         job.LeaseExpiresUtc = now + LeaseDuration; job.ErrorCode = "";
-        db.Attempts.Add(new ExtractionAttempt { JobId = job.Id, LeaseToken = lease, StartedUtc = now });
+        db.Attempts.Add(new ExtractionAttempt { JobId = job.Id, LeaseToken = lease, ProviderKind = job.ProviderKind, StartedUtc = now });
         Event(db, invoice, "Extraction started", $"Attempt {job.Attempts} of {MaxAttempts}; expiring lease acquired.");
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct);
         return job;
@@ -81,10 +82,10 @@ public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtra
         (result.Recognized ? result.Candidate : new Draft()).Apply(revision);
         db.Lines.AddRange(revision.Lines);
         invoice.ExtractionState = "NeedsReview"; invoice.Version = Token(); job.ExpectedVersion = invoice.Version;
-        invoice.ExtractionKind = result.Recognized ? "Demo extraction · sample document" : "Manual entry · demo provider cannot extract this document";
+        invoice.ExtractionKind = job.ProviderKind == "OpenAI" ? "Live extraction · OpenAI · human review required" : result.Recognized ? "Demo extraction · sample document" : "Manual entry · demo provider cannot extract this document";
         job.State = "Completed"; job.LeaseExpiresUtc = null;
-        await EndAttempt(db, job, result.Recognized ? "FixtureMatched" : "ManualEntryRequired", ct);
-        Event(db, invoice, result.Recognized ? "Demo extraction" : "Manual entry required", result.Recognized
+        await EndAttempt(db, job, job.ProviderKind == "OpenAI" ? "CandidateReceived" : result.Recognized ? "FixtureMatched" : "ManualEntryRequired", ct);
+        Event(db, invoice, job.ProviderKind == "OpenAI" ? "Live candidate received" : result.Recognized ? "Demo extraction" : "Manual entry required", job.ProviderKind == "OpenAI" ? "Structured provider fields received. Human review and financial validation required; no confidence or approval inferred." : result.Recognized
             ? "Candidate fields loaded from an exact fixture hash. Human review required."
             : "Unknown hash. No fields extracted; enter the invoice manually.");
         await db.SaveChangesAsync(ct); await tx.CommitAsync(ct); return true;
@@ -125,8 +126,9 @@ public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtra
         try
         {
             await using var db = await factory.CreateDbContextAsync(ct);
-            var hash = await db.Invoices.Where(i => i.Id == claim.InvoiceId).Select(i => i.FileHash).SingleAsync(ct);
-            var result = await extractor.ExtractAsync(hash, timeout.Token).WaitAsync(timeout.Token);
+            var invoice = await db.Invoices.AsNoTracking().SingleAsync(i => i.Id == claim.InvoiceId, ct);
+            var input = new ExtractionInput(invoice.FileHash, Path.Combine(paths.Documents, invoice.StoredKey), invoice.ContentType, claim.ProviderKind, claim.Model);
+            var result = await extractor.ExtractAsync(input, timeout.Token).WaitAsync(timeout.Token);
             await CompleteAsync(claim, result, ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -158,7 +160,7 @@ public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtra
         if (retryJob)
         {
             job.State = invoice.ExtractionState = "Queued"; job.Attempts = 0; job.NextAttemptUtc = Now;
-            invoice.ExtractionKind = "Demo extraction queued";
+            invoice.ExtractionKind = job.ProviderKind == "OpenAI" ? "Live extraction queued · OpenAI" : "Demo extraction queued";
         }
         else
         {

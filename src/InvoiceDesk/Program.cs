@@ -7,6 +7,14 @@ using InvoiceDesk.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
 
+if (args is ["--check-image-codecs"])
+{
+    foreach (var sample in new[] { ("northstar-scan.png", "image/png"), ("cedar-scan.jpg", "image/jpeg") })
+        DocumentValidator.Validate(await File.ReadAllBytesAsync(Path.Combine(AppContext.BaseDirectory, "samples", sample.Item1)), sample.Item1, sample.Item2, default);
+    Console.WriteLine("PNG and JPEG fixture decoding succeeded.");
+    return;
+}
+
 if (args is ["--healthcheck"])
 {
     try
@@ -31,7 +39,12 @@ builder.Services.AddSingleton(paths);
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(root, "keys")));
 builder.Services.AddDbContextFactory<InvoiceDb>(o => o.UseSqlite($"Data Source={paths.Database};Default Timeout=10"));
 builder.Services.AddSingleton<DemoExtractor>();
-builder.Services.AddSingleton<IInvoiceExtractor>(sp => sp.GetRequiredService<DemoExtractor>());
+var extractionOptions = builder.Configuration.GetSection("InvoiceDesk:Extraction").Get<ExtractionOptions>() ?? new();
+builder.Services.AddSingleton(extractionOptions);
+builder.Services.AddHttpClient<OpenAiExtractor>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    .RemoveAllLoggers();
+builder.Services.AddSingleton<IInvoiceExtractor, ExtractionRouter>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ExtractionRetryPolicy>();
 builder.Services.AddSingleton<ExtractionQueue>();
@@ -62,13 +75,13 @@ app.MapGet("/documents/{id:guid}", async (Guid id, InvoiceService service, HttpC
     var detail = await service.GetAsync(id, ctx.RequestAborted);
     if (detail is null) return Results.NotFound();
     ctx.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-    ctx.Response.Headers.ContentDisposition = $"inline; filename=invoice-{id:N}.pdf";
-    return Results.File(Path.Combine(paths.Documents, detail.Invoice.StoredKey), "application/pdf", enableRangeProcessing: true);
+    ctx.Response.Headers.ContentDisposition = $"inline; filename=invoice-{id:N}{Path.GetExtension(detail.Invoice.StoredKey)}";
+    return Results.File(Path.Combine(paths.Documents, detail.Invoice.StoredKey), detail.Invoice.ContentType, enableRangeProcessing: true);
 });
 app.MapGet("/samples/{filename}", async (string filename, DemoExtractor extractor, CancellationToken ct) =>
 {
     if (!(await extractor.FixturesAsync(ct)).Any(x => x.File == filename)) return Results.NotFound();
-    return Results.File(Path.Combine(paths.Samples, filename), "application/pdf", filename);
+    return Results.File(Path.Combine(paths.Samples, filename), filename.EndsWith(".png") ? "image/png" : filename.EndsWith(".jpg") ? "image/jpeg" : "application/pdf", filename);
 });
 app.MapGet("/exports/{id:guid}/{revision:int}", async (Guid id, int revision, InvoiceService service, CancellationToken ct) =>
 {

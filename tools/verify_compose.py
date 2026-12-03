@@ -41,6 +41,7 @@ if __name__ == "__main__":
     bootstrap(values)
     before = snapshot(values)
     compose = ["docker", "compose", "--env-file", str(ENV)]
+    subprocess.run(compose + ["exec", "-T", "app", "dotnet", "InvoiceDesk.dll", "--check-image-codecs"], cwd=ROOT, check=True)
     uid = subprocess.check_output(compose + ["exec", "-T", "app", "id", "-u"], cwd=ROOT, text=True).strip()
     assert uid != "0", "The application must not run as root"
     print("PASS application container runs as a non-root user.")

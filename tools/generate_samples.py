@@ -53,3 +53,5 @@ for name, data in fixtures.items():
     manifest.append(dict(file=name,sha256=hashlib.sha256(path.read_bytes()).hexdigest(),expected=expected))
 (ROOT/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print('Generated 5 synthetic PDF documents, 4 expected candidates, and hash manifest.')
+from generate_image_samples import add_images
+add_images()

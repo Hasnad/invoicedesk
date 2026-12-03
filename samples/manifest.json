@@ -23,5 +23,23 @@
     "file": "unknown.pdf",
     "sha256": "ad18351a3fe3c11a2d8266b0407f8e007ccc1411ec6f186a812206dc1ef918ed",
     "expected": null
+  },
+  {
+    "file": "northstar-scan.png",
+    "sha256": "ad6dc807b63993a1f9b13c42f974075f51e4a8e998df219025cbe99455682b70",
+    "expected": "expected/northstar.json",
+    "seed": false
+  },
+  {
+    "file": "cedar-scan.jpg",
+    "sha256": "4cbd2c938dcec1a7a381de189aadcfd990a2a30512a78f4ab8f32797aa48c818",
+    "expected": "expected/cedar.json",
+    "seed": false
+  },
+  {
+    "file": "unknown-scan.png",
+    "sha256": "dcb57d5ba587d9830cf092ba49a0abed2e8eacc1213eac6c8598c2f4c14834d6",
+    "expected": null,
+    "seed": false
   }
 ]
