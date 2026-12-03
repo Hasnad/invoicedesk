@@ -1,2 +1,7 @@
-<span class="badge @(Approved ? "success" : Issues > 0 ? "warning" : "neutral")">@(Approved ? "Approved" : Issues > 0 ? "Needs attention" : "Needs review")</span>
-@code { [Parameter] public bool Approved { get; set; } [Parameter] public int Issues { get; set; } }
+<span class="badge @(Approved ? "success" : ExtractionState == "Failed" || Issues > 0 ? "warning" : "neutral")">@Label</span>
+@code {
+    [Parameter] public bool Approved { get; set; }
+    [Parameter] public int Issues { get; set; }
+    [Parameter] public string ExtractionState { get; set; } = "NeedsReview";
+    private string Label => ExtractionState is "Queued" or "Processing" or "Failed" ? ExtractionState : Approved ? "Approved" : Issues > 0 ? "Needs attention" : "Needs review";
+}

@@ -1,17 +1,17 @@
 using System.Security.Cryptography;
 using InvoiceDesk.Data;
-using InvoiceDesk.Features.Extraction;
 using InvoiceDesk.Features.Exports;
 using InvoiceDesk.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using UglyToad.PdfPig;
 
 namespace InvoiceDesk.Features.Invoices;
 
 public record UploadResult(Guid Id, bool Duplicate);
-public record InvoiceDetail(Invoice Invoice, InvoiceRevision Revision, List<ActivityEvent> Activity, List<InvoiceRevision> Revisions, List<CsvSnapshot> Exports);
+public record InvoiceDetail(Invoice Invoice, InvoiceRevision Revision, List<ActivityEvent> Activity, List<InvoiceRevision> Revisions, List<CsvSnapshot> Exports, ExtractionJob? Job, List<ExtractionAttempt> Attempts);
 
-public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths paths, IInvoiceExtractor extractor)
+public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths paths, TimeProvider clock)
 {
     public const int UploadLimit = 10 * 1024 * 1024;
     private static void Event(InvoiceDb db, Invoice i, string action, string result) =>
@@ -33,12 +33,19 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
     public async Task<InvoiceDetail?> GetAsync(Guid id, CancellationToken ct = default)
     {
         await using var db = await factory.CreateDbContextAsync(ct);
+        // Read invoice, job and attempts from one SQLite snapshot while the worker commits.
+        await db.Database.OpenConnectionAsync(ct);
+        using var snapshot = ((SqliteConnection)db.Database.GetDbConnection()).BeginTransaction(deferred: true);
+        await db.Database.UseTransactionAsync(snapshot, ct);
         var invoice = await db.Invoices.AsNoTracking().Include(x => x.Revisions).ThenInclude(x => x.Lines).AsSingleQuery().SingleOrDefaultAsync(x => x.Id == id, ct);
         if (invoice is null) return null;
         var activities = await db.Activity.AsNoTracking().Where(x => x.InvoiceId == id).OrderByDescending(x => x.Id).Take(100).ToListAsync(ct);
         var revisionIds = invoice.Revisions.Select(x => x.Id).ToArray();
         var exports = await db.Exports.AsNoTracking().Where(x => revisionIds.Contains(x.RevisionId)).ToListAsync(ct);
-        return new(invoice, invoice.Revisions.Single(x => x.Number == invoice.CurrentRevision), activities, invoice.Revisions, exports);
+        var job = await db.Jobs.AsNoTracking().SingleOrDefaultAsync(x => x.InvoiceId == id, ct);
+        var attempts = job is null ? [] : await db.Attempts.AsNoTracking().Where(x => x.JobId == job.Id).OrderByDescending(x => x.Id).Take(20).ToListAsync(ct);
+        await snapshot.CommitAsync(ct);
+        return new(invoice, invoice.Revisions.Single(x => x.Number == invoice.CurrentRevision), activities, invoice.Revisions, exports, job, attempts);
     }
 
     public async Task<UploadResult> UploadAsync(Stream source, string filename, string contentType, CancellationToken ct = default)
@@ -75,7 +82,6 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
             await db.SaveChangesAsync(ct);
             return new(existing.Id, true);
         }
-        var extraction = await extractor.ExtractAsync(hash, ct);
         ct.ThrowIfCancellationRequested();
         var invoice = new Invoice
         {
@@ -83,20 +89,18 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
             StoredKey = Guid.NewGuid().ToString("N") + ".pdf",
             OriginalName = Path.GetFileName(filename.Replace('\\', '/'))[..Math.Min(Path.GetFileName(filename.Replace('\\', '/')).Length, 180)],
             PageCount = pages,
-            ExtractionKind = extraction.Recognized ? "Demo extraction · sample document" : "Manual entry · demo provider cannot extract this document"
+            ExtractionState = "Queued",
+            ExtractionKind = "Demo extraction queued"
         };
         var revision = new InvoiceRevision { InvoiceId = invoice.Id };
-        Money.RequireStorable(extraction.Candidate);
-        extraction.Candidate.Apply(revision);
         invoice.Revisions.Add(revision);
         Directory.CreateDirectory(paths.Documents);
         var path = Path.Combine(paths.Documents, invoice.StoredKey);
-        await File.WriteAllBytesAsync(path, bytes, ct);
         db.Invoices.Add(invoice);
         Event(db, invoice, "PDF received", "Validated PDF stored outside the web root.");
-        Event(db, invoice, extraction.Recognized ? "Demo extraction" : "Manual entry required",
-            extraction.Recognized ? "Candidate fields loaded from an exact fixture hash. Human review required." : "Unknown hash. No fields extracted; enter the invoice manually.");
-        try { await db.SaveChangesAsync(ct); }
+        db.Jobs.Add(new ExtractionJob { InvoiceId = invoice.Id, RevisionId = revision.Id, ExpectedVersion = invoice.Version, NextAttemptUtc = clock.GetUtcNow().UtcDateTime });
+        Event(db, invoice, "Extraction queued", "Durable demo job saved with intake. No fields extracted yet.");
+        try { await File.WriteAllBytesAsync(path, bytes, ct); await db.SaveChangesAsync(ct); }
         catch (DbUpdateException)
         {
             File.Delete(path);
@@ -115,6 +119,7 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
         await using var db = await factory.CreateDbContextAsync(ct);
         var invoice = await db.Invoices.Include(x => x.Revisions).ThenInclude(x => x.Lines).AsSingleQuery().SingleAsync(x => x.Id == id, ct);
         CheckVersion(invoice, expectedVersion);
+        if (invoice.ExtractionState != "NeedsReview") throw new InvoiceException("Extraction is unfinished. Wait, or choose manual entry before editing or approving.");
         var revision = invoice.Revisions.Single(x => x.Number == invoice.CurrentRevision);
         if (revision.State == "Approved") throw new InvoiceException("Approved content is locked. Reopen it as a new revision to edit.");
         var issues = Money.Validate(input);

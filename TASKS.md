@@ -24,11 +24,12 @@ M1 is delivered. Further authorized work follows the issue-linked sequence in [d
 ## M2 — Durable extraction and optional live AI
 
 - [ ] Add image validation, resource limits, and safe image previews.
-- [ ] Implement persistent jobs, atomic claim, expiring leases, bounded retries, and cancellation.
+- [x] Implement persistent jobs, atomic claim, expiring leases, bounded retries, and cancellation.
 - [ ] Add configurable live structured extraction; keep Demo mode as the default.
 - [ ] Validate provider output and display missing values and issues for human review.
-- [ ] Add provider failure, malformed output, worker restart, competing claim, and expired-lease tests.
-- [ ] Update UI to reflect processing states from persisted data.
+- [x] Add demo worker failure, invalid candidate, restart, competing claim, and expired-lease tests.
+- [ ] Add live-provider schema/malformed response coverage with the optional provider.
+- [x] Update UI to reflect processing states from persisted data.
 
 ## M3 — Reliable integration and access control
 
@@ -68,3 +69,8 @@ GitHub creation/push is blocked: authenticated API check returned HTTP 401 Bad c
 ### 2026-12-04 — Local development stack
 
 Issue #3 adds a pinned, non-root application image and loopback-only Compose services for InvoiceDesk, n8n, and PostgreSQL, generated local credentials, owner bootstrap, readiness probes, and named-volume persistence. Local stack startup/recreation, n8n sign-in, all 30 application tests, fixture hashes, and all 15 containerized browser workflow groups passed. See [Compose verification](docs/COMPOSE_VERIFICATION.md) for actual commands, proxy-CA handling, and disk-cache recovery. CI adds a clean Compose smoke job; its remote result is recorded on the feature PR. Invoice webhook delivery remains separate.
+
+
+### 2026-12-04 — Durable extraction jobs
+
+Issue #4 moves extraction out of intake into a persisted SQLite queue with conditional claims, two-minute leases, fencing, four-attempt retry budgets, sanitized history, cancellation, manual retry, and draft protection. Added a backward-compatible migration and queued/processing/failed review controls. Locked restore, Release build (zero warnings/errors), all 45 tests, migration drift, and five fixture hashes passed. The 15 existing browser groups and four isolated queue/restart groups passed at desktop/mobile sizes with no page errors. [Design, commands, evidence, and limitations](docs/EXTRACTION_JOBS.md). Extraction remains simulated; optional image/live extraction remains issue #5, so M2 is not complete.

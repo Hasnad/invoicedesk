@@ -6,20 +6,21 @@
 else
 {
     var revisions = invoices.Select(Current).ToList();
-    var pending = revisions.Where(x => x.State == "Draft").ToList();
+    var pending = invoices.Where(i => i.ExtractionState == "NeedsReview").Select(Current).Where(x => x.State == "Draft").ToList();
     <div class="metrics">
         <div class="metric"><span>Total invoices</span><strong>@invoices.Count</strong><small>Stored in this local workspace</small></div>
         <div class="metric"><span>Awaiting review <i class="dot warning-dot"></i></span><strong>@pending.Count</strong><small>Ready for a human decision</small></div>
         <div class="metric"><span>Needs attention <i class="dot error-dot"></i></span><strong>@pending.Count(x => Money.Validate(Draft.From(x)).Count > 0)</strong><small>Missing fields or totals issues</small></div>
         <div class="metric"><span>Approved <i class="dot success-dot"></i></span><strong>@revisions.Count(x => x.State == "Approved")</strong><small>Locked and ready for CSV</small></div>
     </div>
+    @if (invoices.Any(i => i.ExtractionState != "NeedsReview")) { <div class="notice info"><a href="/invoices">@invoices.Count(i => i.ExtractionState != "NeedsReview") invoice(s) queued, processing, or failed. Check extraction in the inbox.</a></div> }
     <div class="overview-grid">
         <section class="panel"><div class="section-head"><div><h2>Review queue</h2><p>A little attention goes a long way.</p></div><a href="/invoices?state=Draft">View all →</a></div>
             @if (pending.Count == 0) { <div class="empty"><h3>All caught up</h3><p>Upload a PDF to start a new review.</p></div> }
-            @foreach (var invoice in invoices.Where(i => Current(i).State == "Draft").Take(5))
+            @foreach (var invoice in invoices.Where(i => i.ExtractionState == "NeedsReview" && Current(i).State == "Draft").Take(5))
             {
                 var r = Current(invoice); var issues = Money.Validate(Draft.From(r));
-                <a class="queue-row" href="/invoices/@invoice.Id"><span class="document-icon" aria-hidden="true">▤</span><div class="queue-name"><strong>@(r.SupplierName.Length > 0 ? r.SupplierName : "Supplier missing")</strong><small>@(r.InvoiceNumber.Length > 0 ? r.InvoiceNumber : "Manual entry")</small></div><div class="queue-amount"><strong>@r.Currency @r.Total.ToString("N2")</strong><StatusBadge Issues="issues.Count" /></div><span aria-hidden="true">›</span></a>
+                <a class="queue-row" href="/invoices/@invoice.Id"><span class="document-icon" aria-hidden="true">▤</span><div class="queue-name"><strong>@(r.SupplierName.Length > 0 ? r.SupplierName : "Supplier missing")</strong><small>@(r.InvoiceNumber.Length > 0 ? r.InvoiceNumber : "Manual entry")</small></div><div class="queue-amount"><strong>@r.Currency @r.Total.ToString("N2")</strong><StatusBadge ExtractionState="@invoice.ExtractionState" Issues="issues.Count" /></div><span aria-hidden="true">›</span></a>
             }
         </section>
         <section class="panel"><div class="section-head"><div><h2>Approved by currency</h2><p>Separate currencies. Clear totals.</p></div></div>
