@@ -10,6 +10,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       InvoiceDesk__DataDirectory: /data
+      InvoiceDesk__AllowLocalHttp: 'true'
+      InvoiceDesk__Bootstrap__OwnerEmail: ${INVOICEDESK_OWNER_EMAIL:?Run python3 tools/local_setup.py first}
+      InvoiceDesk__Bootstrap__OwnerPassword: ${INVOICEDESK_OWNER_PASSWORD:?Run python3 tools/local_setup.py first}
       InvoiceDesk__Extraction__LiveEnabled: ${INVOICEDESK_LIVE_ENABLED:-false}
       InvoiceDesk__Extraction__ApiKey: ${INVOICEDESK_OPENAI_API_KEY:-}
       InvoiceDesk__Extraction__Model: ${INVOICEDESK_OPENAI_MODEL:-}

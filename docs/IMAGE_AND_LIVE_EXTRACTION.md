@@ -14,7 +14,7 @@ Three original synthetic image fixtures are committed: Northstar PNG, Cedar JPEG
 
 ## Live configuration
 
-Set these server environment variables before starting the application:
+Set these server environment variables before starting the application (alongside the [owner bootstrap settings](ACCOUNTS_AND_WORKSPACES.md)):
 
 | Variable | Value |
 | --- | --- |
@@ -32,7 +32,7 @@ INVOICEDESK_OPENAI_API_KEY=your-server-side-key
 INVOICEDESK_OPENAI_MODEL=your-supported-model
 ```
 
-Recreate the app with `docker compose --env-file .env.local up -d --build app`. Keep secrets out of shell history, source control, screenshots and issue reports. The default stack needs no provider credentials.
+The local helper also forwards these settings to native runs. Recreate the app with `docker compose --env-file .env.local up -d --build app`. Keep secrets out of shell history, source control, screenshots and issue reports. The default stack needs no provider credentials.
 
 Choose **Live · OpenAI** in the upload dialog before selecting a document. The dialog explains external transmission and API charges. The selected provider and model are persisted with that job; retries use the recorded model. Duplicates return the existing record without changing its mode or resubmitting it. A failed job can be cancelled into manual entry or retried explicitly; automatic retries may incur additional charges. Disabling live mode or removing credentials prevents queued live jobs from sending and records a safe failure.
 
@@ -77,7 +77,7 @@ python3 tools/verify_queue_ui.py
 
 [Mobile JPEG review](screenshots/image-review-mobile.png) · [Read-only settings](screenshots/extraction-settings-desktop.png)
 
-CI checks the exact PR head, including a clean container build, native PNG/JPEG decoding and Compose volume recreation. CI outcomes are recorded on the feature PR. **Live account/model compatibility, extraction quality, real latency and costs remain unverified** because no credentials or paid requests were used. Authentication/workspace isolation and webhook delivery remain separate issues. No public deployment was performed.
+CI checks the exact PR head, including a clean container build, native PNG/JPEG decoding and Compose volume recreation. CI outcomes are recorded on the feature PR. **Live account/model compatibility, extraction quality, real latency and costs remain unverified** because no credentials or paid requests were used. [Accounts and workspace isolation](ACCOUNTS_AND_WORKSPACES.md) are implemented in issue #6; webhook delivery remains separate. No public deployment was performed.
 
 ## Primary references
 

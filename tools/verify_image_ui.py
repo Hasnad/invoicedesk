@@ -1,3 +1,4 @@
+from auth_helpers import browser_login
 """Verify image intake/review on a disposable local demo (no live API calls).
 Run after verify_ui.py or against another local instance:
 python3 tools/verify_image_ui.py http://127.0.0.1:3000
@@ -35,9 +36,10 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('INVOICEDESK_CHROMIUM', '/usr/bin/chromium'), headless=True, args=['--no-sandbox'])
     page = browser.new_page(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
     page.on('pageerror', lambda error: errors.append(str(error)))
+    browser_login(page, BASE)
     page.goto(BASE + '/settings', wait_until='networkidle')
     expect(page.locator('main')).to_contain_text('Status: Disabled')
-    assert page.locator('input').count() == 0
+    assert page.locator('main input').count() == 0
     with page.expect_download() as sample:
         page.get_by_role('link', name='Download synthetic PNG sample').click()
     assert Path(sample.value.path()).read_bytes() == (ROOT / 'samples/northstar-scan.png').read_bytes()

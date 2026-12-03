@@ -1,0 +1,14 @@
+@page "/account/login"
+@attribute [AllowAnonymous]
+@layout InvoiceDesk.Components.Layout.AccountLayout
+<PageTitle>Sign in · InvoiceDesk</PageTitle>
+<section class="panel login-panel"><div class="eyebrow">YOUR OPERATIONS WORKSPACE</div><h1>Welcome back</h1><p>Sign in to review invoices and manage exports.</p>
+@if (Error is not null) { <div class="notice error" role="alert">Sign-in failed. Check your credentials or try again later.</div> }
+<form method="post" action="/account/signin" data-enhance="false"><AntiforgeryToken /><input type="hidden" name="returnUrl" value="@ReturnUrl" />
+<div class="form-field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254" /></div>
+<div class="form-field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" /></div>
+<button type="submit" class="button primary">Sign in</button></form><p class="field-help">Accounts are provisioned by your workspace owner. For local setup, credentials are stored in the ignored <code>.env.local</code> file.</p></section>
+@code {
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
+    [SupplyParameterFromQuery] public string? Error { get; set; }
+}

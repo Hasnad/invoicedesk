@@ -1,4 +1,5 @@
 @inject InvoiceDesk.Features.Extraction.ExtractionOptions Extraction
+@inject IWorkspaceAccess Access
 @inject InvoiceService Service
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -8,7 +9,7 @@
         <div class="section-head"><h2 id="upload-title">Upload an invoice</h2><button class="icon-button" @onclick="Close" disabled="@busy" aria-label="Close upload" data-close-dialog>×</button></div>
         <p>PDF, PNG or JPEG · up to 10 MiB · PDF: 10 pages · image: 20 megapixels</p>
         <div class="notice info">Demo extraction recognizes packaged samples only. Other documents require manual entry. Demo uploads stay local.</div>
-        <div class="form-field"><label for="extraction-mode">Extraction mode</label><select id="extraction-mode" @bind="useLive" disabled="@busy"><option value="false">Demo · local fixture matching</option><option value="true" disabled="@(!Extraction.Ready)">Live · OpenAI @(Extraction.Ready ? "" : "(unavailable)")</option></select><small>Provider: @Extraction.Status · <a href="/settings">Configuration details</a></small></div>
+        <div class="form-field"><label for="extraction-mode">Extraction mode</label><select id="extraction-mode" @bind="useLive" disabled="@busy"><option value="false">Demo · local fixture matching</option><option value="true" disabled="@(!Extraction.Ready || !isOwner)">Live · OpenAI @(!isOwner ? "(owner only)" : Extraction.Ready ? "" : "(unavailable)")</option></select><small>@if (isOwner) { <span>Provider: @Extraction.Status · <a href="/settings">Configuration details</a></span> } else { <span>Live extraction is managed by the workspace owner.</span> }</small></div>
         @if (useLive) { <div class="notice warning">This document will be sent to OpenAI for extraction and may incur API charges. Human review is still required.</div> }
         <label class="dropzone"><span class="upload-symbol" aria-hidden="true">↑</span><strong>Choose an invoice document</strong><span>Synthetic or trusted local documents</span><InputFile OnChange="Upload" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg" disabled="@busy" /></label>
         @if (busy) { <p role="status">Validating and saving your document… <progress max="100" value="@progress"></progress></p> }
@@ -26,7 +27,8 @@
         if (Open && !shown) { shown = true; await JS.InvokeVoidAsync("invoiceDesk.openDialog", dialog); }
         if (!Open) shown = false;
     }
-    private bool busy, useLive;
+    private bool busy, useLive, isOwner;
+    protected override async Task OnInitializedAsync() => isOwner = (await Access.RequireAsync()).IsOwner;
     private int progress;
     private string? error;
     private async Task Close() { error = null; useLive = false; await OpenChanged.InvokeAsync(false); }

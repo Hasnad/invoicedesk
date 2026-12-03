@@ -1,11 +1,13 @@
 using InvoiceDesk.Features.Invoices;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace InvoiceDesk.Data;
 
-public class InvoiceDb(DbContextOptions<InvoiceDb> options) : DbContext(options)
+public class InvoiceDb(DbContextOptions<InvoiceDb> options) : IdentityDbContext<AppUser>(options)
 {
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceRevision> Revisions => Set<InvoiceRevision>();
     public DbSet<InvoiceLine> Lines => Set<InvoiceLine>();
@@ -17,6 +19,12 @@ public class InvoiceDb(DbContextOptions<InvoiceDb> options) : DbContext(options)
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        base.OnModelCreating(b);
+        b.Entity<Workspace>().Property(w => w.Name).HasMaxLength(100);
+        b.Entity<Workspace>().HasData(new Workspace { Id = Workspace.LegacyId, Name = "Local workspace" });
+        b.Entity<AppUser>().HasOne<Workspace>().WithMany().HasForeignKey(u => u.WorkspaceId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<Invoice>().Property(i => i.WorkspaceId).HasDefaultValue(Workspace.LegacyId);
+        b.Entity<Invoice>().HasOne<Workspace>().WithMany().HasForeignKey(i => i.WorkspaceId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Invoice>().Property(x => x.ContentType).HasDefaultValue("application/pdf");
         b.Entity<ExtractionJob>().Property(x => x.ProviderKind).HasDefaultValue("Demo fixture");
         b.Entity<ExtractionAttempt>().Property(x => x.SchemaVersion).HasDefaultValue("invoice-v1");
@@ -28,7 +36,7 @@ public class InvoiceDb(DbContextOptions<InvoiceDb> options) : DbContext(options)
         b.Entity<ExtractionAttempt>().HasIndex(x => new { x.JobId, x.LeaseToken }).IsUnique();
         var cents = new ValueConverter<decimal, long>(v => Money.ToInteger(v, 100), v => v / 100m);
         var units = new ValueConverter<decimal, long>(v => Money.ToInteger(v, 10000), v => v / 10000m);
-        b.Entity<Invoice>().HasIndex(x => x.FileHash).IsUnique();
+        b.Entity<Invoice>().HasIndex(x => new { x.WorkspaceId, x.FileHash }).IsUnique();
         b.Entity<Invoice>().Property(x => x.Version).IsConcurrencyToken();
         b.Entity<Invoice>().HasMany(x => x.Revisions).WithOne().HasForeignKey(x => x.InvoiceId);
         b.Entity<InvoiceRevision>().HasIndex(x => new { x.InvoiceId, x.Number }).IsUnique();

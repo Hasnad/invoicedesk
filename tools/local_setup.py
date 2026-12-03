@@ -15,6 +15,8 @@ ENV = ROOT / ".env.local"
 def initialize():
     values = {
         "INVOICEDESK_PORT": "5080",
+        "INVOICEDESK_OWNER_EMAIL": "owner@invoicedesk.example",
+        "INVOICEDESK_OWNER_PASSWORD": "Owner-Aa1!" + secrets.token_urlsafe(24),
         "N8N_PORT": "5678",
         "TZ": "Asia/Dhaka",
         "POSTGRES_PASSWORD": secrets.token_urlsafe(32),
@@ -31,7 +33,15 @@ def initialize():
             stream.write("# Generated local development settings. Keep with your persistent volumes.\n")
             stream.write("\n".join(f"{key}={value}" for key, value in values.items()) + "\n")
         print("Created .env.local with generated local development credentials.")
-    return dict(line.split("=", 1) for line in ENV.read_text().splitlines() if line and not line.startswith("#"))
+    existing = dict(line.split("=", 1) for line in ENV.read_text().splitlines() if line and not line.startswith("#"))
+    missing = {key: values[key] for key in ("INVOICEDESK_OWNER_EMAIL", "INVOICEDESK_OWNER_PASSWORD") if key not in existing}
+    if missing:
+        with ENV.open("a") as stream:
+            stream.write("\n# InvoiceDesk account bootstrap (existing credentials preserved).\n")
+            stream.write("\n".join(f"{key}={value}" for key, value in missing.items()) + "\n")
+        existing.update(missing)
+        print("Added generated InvoiceDesk owner settings; existing values preserved.")
+    return existing
 
 
 def bootstrap(values):

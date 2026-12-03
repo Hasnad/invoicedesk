@@ -1,0 +1,5 @@
+@inject NavigationManager Nav
+<p>Your session is unavailable. <a href="/account/login">Sign in again</a>.</p>
+@code {
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) Nav.NavigateTo("/account/login", forceLoad: true); }
+}

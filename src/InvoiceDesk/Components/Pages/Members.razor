@@ -1,0 +1,13 @@
+@page "/members"
+@attribute [Authorize(Roles = "Owner")]
+@inject MemberService MemberData
+<PageTitle>Workspace members · InvoiceDesk</PageTitle>
+<div class="page-heading"><div><div class="eyebrow">WORKSPACE ACCESS</div><h1>Members</h1><p>Owners manage access. Operators review invoices and export approved records.</p></div></div>
+@if (Result is not null) { <div class="notice @(Result == "failed" ? "error" : "info")" role="status">@(Result == "failed" ? "The change could not be completed. Use a unique email and a password of 12+ characters with uppercase/lowercase, a number and a symbol." : "Workspace membership updated.")</div> }
+<section class="panel settings-panel"><h2>Workspace members</h2>@foreach (var member in members) { <div class="revision-row"><div><strong>@member.Email</strong><small>@(member.IsOwner ? "Owner" : "Operator") · @(member.Enabled ? "Active" : "Disabled")</small></div>@if (!member.IsOwner) { <form method="post" action="/account/members/toggle" data-enhance="false"><AntiforgeryToken /><input type="hidden" name="id" value="@member.Id" /><input type="hidden" name="enabled" value="@((!member.Enabled).ToString().ToLowerInvariant())" /><button class="button secondary" type="submit">@(member.Enabled ? "Disable" : "Enable")</button></form> }</div> }</section>
+<section class="panel settings-panel"><h2>Add an operator</h2><p>Share the initial password privately. Disabling a member revokes their access and existing sessions.</p><form method="post" action="/account/members" data-enhance="false"><AntiforgeryToken /><div class="form-field"><label for="member-email">Email</label><input id="member-email" name="email" type="email" required maxlength="254" autocomplete="off" /></div><div class="form-field"><label for="member-password">Initial password</label><input id="member-password" name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password" /></div><button class="button primary" type="submit">Add operator</button></form></section>
+@code {
+    [SupplyParameterFromQuery] public string? Result { get; set; }
+    private List<WorkspaceMember> members = [];
+    protected override async Task OnParametersSetAsync() => members = await MemberData.ListAsync();
+}

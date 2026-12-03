@@ -1,3 +1,4 @@
+from auth_helpers import browser_login
 """Exercise queue controls and restart recovery in an isolated, disposable demo.
 
 Run after a Release build: python3 tools/verify_queue_ui.py
@@ -15,12 +16,15 @@ import tempfile
 import time
 import urllib.request
 import uuid
+import secrets
 from playwright.sync_api import sync_playwright, expect
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'docs/screenshots'
 DLL = ROOT / 'src/InvoiceDesk/bin/Release/net10.0/InvoiceDesk.dll'
 checks = []
+TEST_EMAIL = 'queue-owner@invoicedesk.example'
+TEST_PASSWORD = 'Queue-Aa1!' + secrets.token_urlsafe(24)
 errors = []
 
 
@@ -56,7 +60,7 @@ with tempfile.TemporaryDirectory(prefix='invoicedesk-queue-browser-') as temp:
     def start():
         global process
         process = subprocess.Popen(['dotnet', str(DLL), '--urls', base], cwd=ROOT / 'src/InvoiceDesk',
-                                   env={**os.environ, 'InvoiceDesk__DataDirectory': temp}, stdout=log, stderr=log)
+                                   env={**os.environ, 'InvoiceDesk__DataDirectory': temp, 'InvoiceDesk__AllowLocalHttp': 'true', 'InvoiceDesk__Bootstrap__OwnerEmail': TEST_EMAIL, 'InvoiceDesk__Bootstrap__OwnerPassword': TEST_PASSWORD}, stdout=log, stderr=log)
         for _ in range(100):
             try:
                 with urllib.request.urlopen(base + '/health/ready', timeout=1) as response:
@@ -71,6 +75,10 @@ with tempfile.TemporaryDirectory(prefix='invoicedesk-queue-browser-') as temp:
 
     def inject(state, expired=False):
         """Model unavailable provider / interrupted worker without a live provider."""
+        global page
+        # Close the old circuit before intentional process replacement; reconnecting an
+        # invalid circuit is not part of this controlled persisted-state setup.
+        page.close()
         stop()
         with sqlite3.connect(database) as db:
             invoice, job, revision = db.execute('SELECT i.Id, j.Id, j.RevisionId FROM Invoices i JOIN Jobs j ON j.InvoiceId=i.Id WHERE i.OriginalName=?', ('northstar.pdf',)).fetchone()
@@ -85,6 +93,9 @@ with tempfile.TemporaryDirectory(prefix='invoicedesk-queue-browser-') as temp:
                 db.execute('INSERT INTO Attempts (JobId, LeaseToken, ProviderKind, StartedUtc, EndedUtc, ResultCode) VALUES (?, ?, ?, ?, ?, ?)',
                            (job, lease, 'Demo fixture', stamp(-130), stamp(-120) if state == 'Failed' else None, 'Unavailable' if state == 'Failed' else 'Processing'))
         start()
+        page = browser.new_page(viewport={'width': 1440, 'height': 900})
+        page.on('pageerror', lambda error: errors.append(str(error)))
+        browser_login(page, base, TEST_EMAIL, TEST_PASSWORD)
         return invoice.lower()
 
     try:
@@ -93,6 +104,7 @@ with tempfile.TemporaryDirectory(prefix='invoicedesk-queue-browser-') as temp:
             browser = pw.chromium.launch(executable_path=os.environ.get('INVOICEDESK_CHROMIUM', '/usr/bin/chromium'), headless=True, args=['--no-sandbox'])
             page = browser.new_page(viewport={'width': 1440, 'height': 900})
             page.on('pageerror', lambda error: errors.append(str(error)))
+            browser_login(page, base, TEST_EMAIL, TEST_PASSWORD)
             invoice = inject('Queued')
             page.goto(base + '/invoices?state=Queued', wait_until='networkidle')
             expect(page.locator('tbody tr')).to_have_count(1)

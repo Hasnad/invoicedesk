@@ -1,5 +1,6 @@
 using System.Text;
 using InvoiceDesk.Data;
+using InvoiceDesk.Features.Accounts;
 using InvoiceDesk.Features.Extraction;
 using InvoiceDesk.Features.Exports;
 using InvoiceDesk.Features.Invoices;
@@ -72,11 +73,21 @@ public class RulesTests
     }
 }
 
+public sealed class TestAccess(Guid? workspaceId = null, bool isOwner = true) : IWorkspaceAccess
+{
+    public Task<WorkspaceUser> RequireAsync(bool owner = false, CancellationToken ct = default)
+    {
+        if (owner && !isOwner) throw new InvoiceException("Only a workspace owner can perform this action.");
+        return Task.FromResult(new WorkspaceUser("test-user", workspaceId ?? Workspace.LegacyId, "Test operator", isOwner));
+    }
+}
+
 public sealed class Store : IDbContextFactory<InvoiceDb>, IAsyncDisposable
 {
     private readonly DbContextOptions<InvoiceDb> options;
     public DataPaths Paths { get; }
     public InvoiceService Service { get; }
+    public IWorkspaceAccess Access { get; } = new TestAccess();
     public DemoExtractor Extractor { get; }
     public ExtractionQueue Queue { get; }
     public Store()
@@ -85,7 +96,7 @@ public sealed class Store : IDbContextFactory<InvoiceDb>, IAsyncDisposable
         Directory.CreateDirectory(root);
         Paths = new(root, Path.Combine(AppContext.BaseDirectory, "samples"));
         options = new DbContextOptionsBuilder<InvoiceDb>().UseSqlite($"Data Source={Paths.Database};Pooling=False;Default Timeout=10").Options;
-        Extractor = new DemoExtractor(Paths); Service = new(this, Paths, TimeProvider.System, new()); Queue = new(this, Extractor, TimeProvider.System, new(), Paths);
+        Extractor = new DemoExtractor(Paths); Service = new(this, Paths, TimeProvider.System, new(), Access); Queue = new(this, Extractor, TimeProvider.System, new(), Paths);
     }
     public InvoiceDb CreateDbContext() => new(options);
     public async Task Init() { await using var db = CreateDbContext(); await db.Database.MigrateAsync(); }
@@ -188,11 +199,11 @@ public class PersistenceTests
     [Fact]
     public async Task SeedIsIdempotentAndMixedCurrenciesRemainSeparate()
     {
-        await using var s = new Store(); await s.Init(); var seed = new DemoSeeder(s, s.Service, s.Extractor, s.Paths, s.Queue);
-        await seed.SeedAsync(); var all = await s.Service.ListAsync(); Assert.Equal(4, all.Count);
+        await using var s = new Store(); await s.Init(); var seed = new DemoSeeder(s, s.Extractor, s.Paths, s.Queue, TimeProvider.System, new());
+        await seed.SeedAsync(Workspace.LegacyId); var all = await s.Service.ListAsync(); Assert.Equal(4, all.Count);
         var north = all.Single(x => x.Revisions.Single().Currency == "USD"); var input = Draft.From(north.Revisions.Single()); input.SupplierName = "Edited seed";
         await s.Service.SaveAsync(north.Id, input, north.Version, false); var count = (await s.Service.ActivityAsync()).Count;
-        await seed.SeedAsync(); Assert.Equal(count, (await s.Service.ActivityAsync()).Count); Assert.Equal("Edited seed", (await s.Service.GetAsync(north.Id))!.Revision.SupplierName);
+        await seed.SeedAsync(Workspace.LegacyId); Assert.Equal(count, (await s.Service.ActivityAsync()).Count); Assert.Equal("Edited seed", (await s.Service.GetAsync(north.Id))!.Revision.SupplierName);
         Assert.Equal(4, (await s.Service.ListAsync()).SelectMany(x => x.Revisions).GroupBy(x => x.Currency).Count());
     }
     [Fact]

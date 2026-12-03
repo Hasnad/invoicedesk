@@ -12,9 +12,11 @@ python3 tools/local_setup.py --start
 
 The helper creates `.env.local` with generated development secrets, builds the application, waits for all service health checks, and initializes the local n8n owner. Running it again preserves credentials and existing accounts.
 
-- InvoiceDesk: **http://localhost:5080/invoices**
+- InvoiceDesk: **http://localhost:5080/invoices**; sign in with generated `INVOICEDESK_OWNER_EMAIL` / `INVOICEDESK_OWNER_PASSWORD` from `.env.local`.
 - n8n: **http://localhost:5678/**
 - n8n login: `N8N_OWNER_EMAIL` and `N8N_OWNER_PASSWORD` in your local `.env.local`.
+
+Native startup without Docker: `python3 tools/run_local.py` loads the same ignored bootstrap settings and starts a loopback-only application. [Account guide](ACCOUNTS_AND_WORKSPACES.md).
 
 The equivalent individual commands are:
 
@@ -37,6 +39,8 @@ docker compose --env-file .env.local down
 
 The smoke check also decodes PNG/JPEG samples inside the published application container to verify its native image dependencies.
 
+The verifier signs into InvoiceDesk with its generated owner settings before checking protected records and documents.
+
 The optional `python3 tools/verify_compose.py --recreate` stops and recreates this Compose project, then compares invoice identities and confirms the n8n owner persisted. It preserves named volumes.
 
 ## Storage and settings
@@ -55,7 +59,7 @@ A full reset removes local records, workflows, and accounts. With the stack stop
 
 ## Integration status
 
-This feature supplies a running n8n development environment. Invoice webhook delivery and a receiver workflow are tracked separately in [issue #7](https://github.com/Hasnad/invoicedesk/issues/7); starting n8n does not claim that integration is implemented. The current app is a local single-user workspace; authentication and public-demo restrictions have their own roadmap issues.
+This feature supplies a running n8n development environment. Invoice webhook delivery and a receiver workflow are tracked separately in [issue #7](https://github.com/Hasnad/invoicedesk/issues/7); starting n8n does not claim that integration is implemented. The app now requires Identity sign-in and workspace-scoped access. Restricted public-demo behavior and deployment remain separate roadmap items.
 
 
 ## Optional extraction provider
