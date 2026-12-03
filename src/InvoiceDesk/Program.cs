@@ -5,6 +5,20 @@ using InvoiceDesk.Features.Extraction;
 using InvoiceDesk.Features.Invoices;
 using InvoiceDesk.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.DataProtection;
+
+if (args is ["--healthcheck"])
+{
+    try
+    {
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(5) };
+        using var response = await client.GetAsync("http://127.0.0.1:8080/health/ready");
+        Environment.ExitCode = response.IsSuccessStatusCode ? 0 : 1;
+    }
+    catch (HttpRequestException) { Environment.ExitCode = 1; }
+    catch (TaskCanceledException) { Environment.ExitCode = 1; }
+    return;
+}
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
@@ -14,6 +28,7 @@ var samples = Path.Combine(AppContext.BaseDirectory, "samples");
 var paths = new DataPaths(root, samples);
 Directory.CreateDirectory(root);
 builder.Services.AddSingleton(paths);
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(root, "keys")));
 builder.Services.AddDbContextFactory<InvoiceDb>(o => o.UseSqlite($"Data Source={paths.Database};Default Timeout=10"));
 builder.Services.AddSingleton<DemoExtractor>();
 builder.Services.AddSingleton<IInvoiceExtractor>(sp => sp.GetRequiredService<DemoExtractor>());
@@ -24,6 +39,20 @@ if (!app.Environment.IsDevelopment()) app.UseExceptionHandler("/Error", createSc
 app.Use(async (ctx, next) => { ctx.Response.Headers.XContentTypeOptions = "nosniff"; ctx.Response.Headers["Referrer-Policy"] = "same-origin"; await next(); });
 app.UseAntiforgery();
 app.MapStaticAssets();
+app.MapGet("/health/live", () => Results.Ok(new { status = "live" }));
+app.MapGet("/health/ready", async (IDbContextFactory<InvoiceDb> factory, CancellationToken ct) =>
+{
+    try
+    {
+        await using var db = await factory.CreateDbContextAsync(ct);
+        _ = await db.Invoices.AnyAsync(ct);
+        return Results.Json(new { status = "ready" });
+    }
+    catch (Exception) when (!ct.IsCancellationRequested)
+    {
+        return Results.Json(new { status = "unavailable" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+});
 app.MapGet("/documents/{id:guid}", async (Guid id, InvoiceService service, HttpContext ctx) =>
 {
     var detail = await service.GetAsync(id, ctx.RequestAborted);

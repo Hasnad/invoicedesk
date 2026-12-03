@@ -1,6 +1,6 @@
 # Implementation milestones
 
-M1 boxes were checked after running behavior and verification evidence were recorded. Later milestones remain unimplemented.
+This checklist records verified implementation. Smaller feature branches and GitHub issues are tracked in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## M1 — Complete local demo workflow
 
@@ -43,7 +43,7 @@ M1 is delivered. Further authorized work follows the issue-linked sequence in [d
 
 - [ ] Implement a server-enforced public demo mode with fixture-only intake, per-session isolation, no live AI, no custom webhooks, and bounded reset/retention.
 - [ ] Review access controls, rate/size limits, log redaction, dependency versions, and configuration defaults.
-- [ ] Add CI restore/build/tests, Docker packaging, persistent volume documentation, and health checks.
+- [x] Add CI restore/build/tests, Docker packaging, persistent volume documentation, and health checks.
 - [ ] Reproduce local startup and container startup from a clean checkout.
 - [ ] Capture actual screens and record a 60–90 second walkthrough.
 - [ ] Finish README, architecture notes, honest limitations, and license decision.
@@ -63,3 +63,8 @@ Evidence: [verification report](docs/VERIFICATION.md), [engineering decisions](d
 README setup, migrations, build, all 30 tests, and the final 15 browser groups were also reproduced from a separate clean local clone of implementation commit `7b19150`.
 
 GitHub creation/push is blocked: authenticated API check returned HTTP 401 Bad credentials. Source and review artifacts are local; no deployment or PR was created. Current M1 limitations and M2 scope remain documented. This entry is included in the M1 implementation commit; see Git history for its hash.
+
+
+### 2026-12-04 — Local development stack
+
+Issue #3 adds a pinned, non-root application image and loopback-only Compose services for InvoiceDesk, n8n, and PostgreSQL, generated local credentials, owner bootstrap, readiness probes, and named-volume persistence. Local stack startup/recreation, n8n sign-in, all 30 application tests, fixture hashes, and all 15 containerized browser workflow groups passed. See [Compose verification](docs/COMPOSE_VERIFICATION.md) for actual commands, proxy-CA handling, and disk-cache recovery. CI adds a clean Compose smoke job; its remote result is recorded on the feature PR. Invoice webhook delivery remains separate.

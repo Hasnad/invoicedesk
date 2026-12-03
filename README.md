@@ -48,6 +48,14 @@ The Cedar Office sample preserves the document's EUR 65.00 total while identifyi
 
 The solution contains one application project organized by feature and one test project. [Engineering notes](docs/ENGINEERING.md) cover the implementation decisions in detail.
 
+## Local stack with n8n
+
+```sh
+python3 tools/local_setup.py --start
+```
+
+Docker Compose starts InvoiceDesk at **http://localhost:5080/invoices**, n8n at **http://localhost:5678**, and a private PostgreSQL service for n8n. Local credentials are generated automatically and data persists in named volumes. [Local development guide](docs/LOCAL_DEVELOPMENT.md).
+
 ## Getting started
 
 **Requirements:** .NET SDK **10.0.404** or a compatible patch selected by `global.json`, and access to NuGet for package restore.
