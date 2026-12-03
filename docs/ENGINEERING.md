@@ -1,5 +1,7 @@
 # M1 engineering decisions
 
+This records the original M1 boundary. Current background processing is documented in [durable jobs](EXTRACTION_JOBS.md); image intake, nullable amounts and the optional provider are documented in [structured extraction](IMAGE_AND_LIVE_EXTRACTION.md).
+
 ## One application, one test project
 
 The Blazor Server workspace, EF model, PDF intake, fixture extractor, and feature services live in `src/InvoiceDesk`. `tests/InvoiceDesk.Tests` exercises deterministic rules and real temporary SQLite databases. There are no application/domain/infrastructure assemblies, generic repository, mediator, or external service calls.

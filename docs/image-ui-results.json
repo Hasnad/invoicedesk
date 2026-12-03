@@ -1,0 +1,20 @@
+{
+  "checks": [
+    "Read-only settings show disabled provider and working synthetic image download without credentials",
+    "Known PNG decodes in the browser, has safe response headers, and supports approval/export with fixture provenance",
+    "An identical approved image opens the same locked invoice without re-extraction",
+    "JPEG review fits mobile, preserves source totals, and requires correction before approval",
+    "Unknown image stays blank; missing amounts block calculation/approval until explicitly entered",
+    "Malformed PNG produces a useful error; settings fit mobile and live remains unavailable"
+  ],
+  "pageErrors": [],
+  "desktop": [
+    1440,
+    900
+  ],
+  "mobile": [
+    390,
+    844
+  ],
+  "liveRequests": 0
+}

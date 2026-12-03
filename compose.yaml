@@ -10,6 +10,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       InvoiceDesk__DataDirectory: /data
+      InvoiceDesk__Extraction__LiveEnabled: ${INVOICEDESK_LIVE_ENABLED:-false}
+      InvoiceDesk__Extraction__ApiKey: ${INVOICEDESK_OPENAI_API_KEY:-}
+      InvoiceDesk__Extraction__Model: ${INVOICEDESK_OPENAI_MODEL:-}
     volumes:
       - app_data:/data
     read_only: true

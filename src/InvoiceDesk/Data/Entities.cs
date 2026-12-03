@@ -9,6 +9,9 @@ public class Invoice
     public DateTime ReceivedUtc { get; set; } = DateTime.UtcNow;
     public string ExtractionState { get; set; } = "NeedsReview";
     public string ExtractionKind { get; set; } = "Manual entry";
+    public string ContentType { get; set; } = "application/pdf";
+    public int PixelWidth { get; set; }
+    public int PixelHeight { get; set; }
     public int PageCount { get; set; }
     public int CurrentRevision { get; set; } = 1;
     public string Version { get; set; } = Guid.NewGuid().ToString("N");
@@ -27,10 +30,10 @@ public class InvoiceRevision
     public DateOnly? InvoiceDate { get; set; }
     public DateOnly? DueDate { get; set; }
     public string Currency { get; set; } = "";
-    public decimal Subtotal { get; set; }
-    public decimal Tax { get; set; }
-    public decimal Discount { get; set; }
-    public decimal Total { get; set; }
+    public decimal? Subtotal { get; set; }
+    public decimal? Tax { get; set; }
+    public decimal? Discount { get; set; }
+    public decimal? Total { get; set; }
     public DateTime? ApprovedUtc { get; set; }
     public List<InvoiceLine> Lines { get; set; } = [];
 }
@@ -41,9 +44,9 @@ public class InvoiceLine
     public Guid RevisionId { get; set; }
     public int Position { get; set; }
     public string Description { get; set; } = "";
-    public decimal Quantity { get; set; }
-    public decimal UnitPrice { get; set; }
-    public decimal LineTotal { get; set; }
+    public decimal? Quantity { get; set; }
+    public decimal? UnitPrice { get; set; }
+    public decimal? LineTotal { get; set; }
 }
 
 public class ActivityEvent
@@ -70,6 +73,8 @@ public class ExtractionJob
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid InvoiceId { get; set; }
     public Guid RevisionId { get; set; }
+    public string ProviderKind { get; set; } = "Demo fixture";
+    public string Model { get; set; } = "";
     public string State { get; set; } = "Queued";
     public int Attempts { get; set; }
     public DateTime NextAttemptUtc { get; set; }
@@ -85,6 +90,7 @@ public class ExtractionAttempt
     public Guid JobId { get; set; }
     public string LeaseToken { get; set; } = "";
     public string ProviderKind { get; set; } = "Demo fixture";
+    public string SchemaVersion { get; set; } = "invoice-v1";
     public DateTime StartedUtc { get; set; }
     public DateTime? EndedUtc { get; set; }
     public string ResultCode { get; set; } = "Processing";

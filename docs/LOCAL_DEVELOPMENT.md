@@ -35,6 +35,8 @@ docker compose --env-file .env.local logs --tail=50 app n8n
 docker compose --env-file .env.local down
 ```
 
+The smoke check also decodes PNG/JPEG samples inside the published application container to verify its native image dependencies.
+
 The optional `python3 tools/verify_compose.py --recreate` stops and recreates this Compose project, then compares invoice identities and confirms the n8n owner persisted. It preserves named volumes.
 
 ## Storage and settings
@@ -54,3 +56,8 @@ A full reset removes local records, workflows, and accounts. With the stack stop
 ## Integration status
 
 This feature supplies a running n8n development environment. Invoice webhook delivery and a receiver workflow are tracked separately in [issue #7](https://github.com/Hasnad/invoicedesk/issues/7); starting n8n does not claim that integration is implemented. The current app is a local single-user workspace; authentication and public-demo restrictions have their own roadmap issues.
+
+
+## Optional extraction provider
+
+Demo uploads stay local and require no API key. To enable per-upload OpenAI selection, set `INVOICEDESK_LIVE_ENABLED=true`, `INVOICEDESK_OPENAI_API_KEY`, and `INVOICEDESK_OPENAI_MODEL` in ignored `.env.local`, then rebuild/recreate the app. Do not commit credentials or publish this unauthenticated workspace. [Provider configuration, request limits, tests and limitations](IMAGE_AND_LIVE_EXTRACTION.md).

@@ -17,6 +17,9 @@ public class InvoiceDb(DbContextOptions<InvoiceDb> options) : DbContext(options)
 
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<Invoice>().Property(x => x.ContentType).HasDefaultValue("application/pdf");
+        b.Entity<ExtractionJob>().Property(x => x.ProviderKind).HasDefaultValue("Demo fixture");
+        b.Entity<ExtractionAttempt>().Property(x => x.SchemaVersion).HasDefaultValue("invoice-v1");
         b.Entity<ExtractionJob>().HasIndex(x => x.InvoiceId).IsUnique();
         b.Entity<ExtractionJob>().HasIndex(x => new { x.State, x.NextAttemptUtc });
         b.Entity<ExtractionJob>().HasOne<Invoice>().WithMany().HasForeignKey(x => x.InvoiceId);
@@ -31,7 +34,7 @@ public class InvoiceDb(DbContextOptions<InvoiceDb> options) : DbContext(options)
         b.Entity<InvoiceRevision>().HasIndex(x => new { x.InvoiceId, x.Number }).IsUnique();
         b.Entity<InvoiceRevision>().HasMany(x => x.Lines).WithOne().HasForeignKey(x => x.RevisionId);
         foreach (var name in new[] { "Subtotal", "Tax", "Discount", "Total" })
-            b.Entity<InvoiceRevision>().Property<decimal>(name).HasConversion(cents).HasColumnType("INTEGER");
+            b.Entity<InvoiceRevision>().Property<decimal?>(name).HasConversion(cents).HasColumnType("INTEGER");
         b.Entity<InvoiceLine>().Property(x => x.Quantity).HasConversion(units).HasColumnType("INTEGER");
         b.Entity<InvoiceLine>().Property(x => x.UnitPrice).HasConversion(units).HasColumnType("INTEGER");
         b.Entity<InvoiceLine>().Property(x => x.LineTotal).HasConversion(cents).HasColumnType("INTEGER");

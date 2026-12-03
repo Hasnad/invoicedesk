@@ -19,7 +19,7 @@ public class RulesTests
         InvoiceNumber = "FW-01",
         InvoiceDate = new DateOnly(2026, 10, 1),
         Currency = "USD",
-        Subtotal = 1.01m,
+        Subtotal = 1.01m, Tax = 0, Discount = 0,
         Total = 1.01m,
         Lines = [new() { Description = "Consulting", Quantity = 1m, UnitPrice = 1.005m, LineTotal = 1.01m }]
     };
@@ -85,7 +85,7 @@ public sealed class Store : IDbContextFactory<InvoiceDb>, IAsyncDisposable
         Directory.CreateDirectory(root);
         Paths = new(root, Path.Combine(AppContext.BaseDirectory, "samples"));
         options = new DbContextOptionsBuilder<InvoiceDb>().UseSqlite($"Data Source={Paths.Database};Pooling=False;Default Timeout=10").Options;
-        Extractor = new DemoExtractor(Paths); Service = new(this, Paths, TimeProvider.System); Queue = new(this, Extractor, TimeProvider.System, new());
+        Extractor = new DemoExtractor(Paths); Service = new(this, Paths, TimeProvider.System, new()); Queue = new(this, Extractor, TimeProvider.System, new(), Paths);
     }
     public InvoiceDb CreateDbContext() => new(options);
     public async Task Init() { await using var db = CreateDbContext(); await db.Database.MigrateAsync(); }
@@ -103,7 +103,7 @@ public class PersistenceTests
         var known = await s.Upload(); var d = (await s.Service.GetAsync(known.Id))!;
         Assert.Equal("Northstar Studio", d.Revision.SupplierName); Assert.Equal(330m, d.Revision.Total); Assert.Equal(2, d.Revision.Lines.Count);
         var unknown = await s.Upload("unknown.pdf"); var u = (await s.Service.GetAsync(unknown.Id))!;
-        Assert.StartsWith("Manual entry", u.Invoice.ExtractionKind); Assert.Empty(u.Revision.SupplierName); Assert.Empty(u.Revision.Currency); Assert.Empty(u.Revision.Lines); Assert.Equal(0, u.Revision.Total);
+        Assert.StartsWith("Manual entry", u.Invoice.ExtractionKind); Assert.Empty(u.Revision.SupplierName); Assert.Empty(u.Revision.Currency); Assert.Empty(u.Revision.Lines); Assert.Null(u.Revision.Total);
     }
     [Fact]
     public async Task IdenticalUploadReturnsSameRecordAndCannotResetEdits()

@@ -9,7 +9,7 @@ Features are delivered sequentially through issue-linked pull requests. Existing
 | 1 | [#2](https://github.com/Hasnad/invoicedesk/issues/2) | PR workflow and CI | Existing application | Merged: [PR #11](https://github.com/Hasnad/invoicedesk/pull/11), CI passed |
 | 2 | [#3](https://github.com/Hasnad/invoicedesk/issues/3) | Local Docker Compose: app, n8n, PostgreSQL | #2 | [PR #12](https://github.com/Hasnad/invoicedesk/pull/12) · local stack and persistence verified |
 | 3 | [#4](https://github.com/Hasnad/invoicedesk/issues/4) | Durable extraction jobs and recovery | #2 | [PR #13](https://github.com/Hasnad/invoicedesk/pull/13) · 45 tests + 19 browser groups passed · [evidence](EXTRACTION_JOBS.md) |
-| 4 | [#5](https://github.com/Hasnad/invoicedesk/issues/5) | Image intake and optional structured extraction | #4 | Planned |
+| 4 | [#5](https://github.com/Hasnad/invoicedesk/issues/5) | Image intake and optional structured extraction | #4 | [PR #14](https://github.com/Hasnad/invoicedesk/pull/14) · 89 tests + 25 browser groups · [evidence](IMAGE_AND_LIVE_EXTRACTION.md) |
 | 5 | [#6](https://github.com/Hasnad/invoicedesk/issues/6) | Identity, roles, and workspace isolation | #4, #5 | Planned |
 | 6 | [#7](https://github.com/Hasnad/invoicedesk/issues/7) | Signed outbox and local n8n delivery | #3, #6 | Planned |
 | 7 | [#8](https://github.com/Hasnad/invoicedesk/issues/8) | Purchase-order matching and business duplicates | #6 | Planned |

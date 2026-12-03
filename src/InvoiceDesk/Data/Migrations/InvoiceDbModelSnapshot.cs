@@ -99,6 +99,12 @@ namespace InvoiceDesk.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("SchemaVersion")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("invoice-v1");
+
                     b.Property<DateTime>("StartedUtc")
                         .HasColumnType("TEXT");
 
@@ -137,8 +143,18 @@ namespace InvoiceDesk.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("NextAttemptUtc")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("ProviderKind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Demo fixture");
 
                     b.Property<Guid>("RevisionId")
                         .HasColumnType("TEXT");
@@ -165,6 +181,12 @@ namespace InvoiceDesk.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("application/pdf");
+
                     b.Property<int>("CurrentRevision")
                         .HasColumnType("INTEGER");
 
@@ -185,6 +207,12 @@ namespace InvoiceDesk.Data.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("PageCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PixelHeight")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PixelWidth")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("ReceivedUtc")
@@ -217,19 +245,19 @@ namespace InvoiceDesk.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("LineTotal")
+                    b.Property<long?>("LineTotal")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Position")
                         .HasColumnType("INTEGER");
 
-                    b.Property<long>("Quantity")
+                    b.Property<long?>("Quantity")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid>("RevisionId")
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("UnitPrice")
+                    b.Property<long?>("UnitPrice")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
@@ -252,7 +280,7 @@ namespace InvoiceDesk.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("Discount")
+                    b.Property<long?>("Discount")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateOnly?>("DueDate")
@@ -275,7 +303,7 @@ namespace InvoiceDesk.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("Subtotal")
+                    b.Property<long?>("Subtotal")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("SupplierEmail")
@@ -286,10 +314,10 @@ namespace InvoiceDesk.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<long>("Tax")
+                    b.Property<long?>("Tax")
                         .HasColumnType("INTEGER");
 
-                    b.Property<long>("Total")
+                    b.Property<long?>("Total")
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");

@@ -1442,3 +1442,8 @@
 
 .extraction-history { padding: 24px; margin-top: 24px; }
 .extraction-note .actions { margin-top: 12px; flex-wrap: wrap; }
+
+.image-view { padding: 16px; min-height: 400px; background: #eef1f7; overflow: auto; }
+.image-view img { display: block; width: 100%; height: auto; object-fit: contain; }
+.settings-panel { padding: 24px; max-width: 800px; margin-bottom: 24px; }
+.settings-panel code { overflow-wrap: anywhere; }
