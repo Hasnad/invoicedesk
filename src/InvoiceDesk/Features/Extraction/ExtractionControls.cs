@@ -1,11 +1,12 @@
 using InvoiceDesk.Data;
+using InvoiceDesk.Features.PublicDemo;
 using InvoiceDesk.Features.Invoices;
 using InvoiceDesk.Features.Accounts;
 using Microsoft.EntityFrameworkCore;
 
 namespace InvoiceDesk.Features.Extraction;
 
-public sealed class ExtractionControls(IDbContextFactory<InvoiceDb> factory, TimeProvider clock, IWorkspaceAccess access)
+public sealed class ExtractionControls(IDbContextFactory<InvoiceDb> factory, TimeProvider clock, IWorkspaceAccess access, DemoOptions? demo = null)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
     private static string Token() => Guid.NewGuid().ToString("N");
@@ -16,8 +17,10 @@ public sealed class ExtractionControls(IDbContextFactory<InvoiceDb> factory, Tim
         var user = await access.RequireAsync(ct: ct);
         await using var db = await factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await (demo ?? new()).MutationAsync(db, user, clock, ct);
         var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.Id == invoiceId && i.WorkspaceId == user.WorkspaceId, ct) ?? throw new InvoiceException("Invoice not found.");
         var job = await db.Jobs.SingleAsync(j => j.InvoiceId == invoiceId, ct);
+        if (demo?.Enabled == true && job.ProviderKind != "Demo fixture") throw new InvoiceException("Live extraction is unavailable in the public demo.");
         if (retryJob && job.ProviderKind == "OpenAI" && !user.IsOwner) throw new InvoiceException("Only a workspace owner can retry live extraction.");
         if (invoice.Version != expectedVersion) throw new InvoiceException("This invoice changed in another tab. Reload before changing extraction.");
         if (retryJob && (job.State != "Failed" || invoice.Version != job.ExpectedVersion))

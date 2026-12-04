@@ -195,3 +195,13 @@ public class BusinessReviewSnapshot
     public string ReviewedBy { get; set; } = "";
     public DateTime ReviewedUtc { get; set; }
 }
+
+public class DemoSession
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid WorkspaceId { get; set; }
+    public DateTime ExpiresUtc { get; set; }
+    public bool Ready { get; set; }
+    public int ResetCount { get; set; }
+    public int MutationCount { get; set; }
+}

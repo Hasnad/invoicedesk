@@ -1,0 +1,18 @@
+@page "/demo"
+@attribute [AllowAnonymous]
+@layout InvoiceDesk.Components.Layout.AccountLayout
+@inject DemoOptions Demo
+<PageTitle>Explore the demo · InvoiceDesk</PageTitle>
+<section class="panel login-panel"><div class="eyebrow">INVOICEDESK · PUBLIC DEMO</div><h1>Your own invoice workspace</h1>
+@if (!Demo.Enabled) { <p>The public profile is disabled on this instance.</p><a class="button primary" href="/account/login">Sign in</a> }
+else
+{
+    <p>Review fictional invoices, match purchase orders, approve revisions and export CSV. Each visit has a private, temporary workspace.</p>
+    @if (Result is not null) { <div class="notice warning" role="status">@(Result == "capacity" ? "All demo workspaces are in use. Try again after a visit expires." : "This visit expired, changed or reached its reset limit. End the visit or return to the workspace.")</div> }
+    <p>Packaged samples only. File uploads, live AI, webhooks and account settings are disabled. Use fictional details; this workspace expires after @Demo.SessionMinutes minutes.</p>
+    <form method="post" action="/demo/start" data-enhance="false"><AntiforgeryToken /><button class="button primary" type="submit">Start private demo</button></form>
+    <p class="field-help">Up to 8 sample documents, 20 lines per invoice, 6 revisions and 120 changes per workspace. A visit permits 3 resets without extending its expiry. A session cookie keeps your workspace separate.</p>
+    <a href="/invoices">Return to active workspace</a>
+}
+</section>
+@code { [SupplyParameterFromQuery] public string? Result { get; set; } }

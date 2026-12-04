@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "Anonymous visitors start independent four-invoice workspaces without passwords or owner controls",
+    "Edits and source endpoints remain isolated between two real browser sessions",
+    "Sample-only intake has no file/live controls and produces truthful fixture extraction",
+    "Visitors can match the seeded order, approve a valid revision and download their own CSV",
+    "Arithmetic validation and approval stay functional without changing another visitor\u2019s fixture",
+    "Direct requests cannot reach account settings, traverse fixture paths, select live mode or bypass antiforgery",
+    "Reset replaces only the requesting workspace, revokes old cookies and retains absolute expiry",
+    "The restricted review fits 390px, supports keyboard actions and provides a working end-visit control"
+  ],
+  "pageErrors": [],
+  "consoleErrors": []
+}

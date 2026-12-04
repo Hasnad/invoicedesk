@@ -1,7 +1,8 @@
 @page "/"
 @inject InvoiceService Service
+@inject DemoOptions Demo
 <PageTitle>Overview · InvoiceDesk</PageTitle>
-<div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE AT A GLANCE</div><h1>Overview</h1><p>Keep invoice review moving, from intake to approved export.</p></div><button class="button primary" @onclick="() => upload = true">＋ Upload invoice</button></div>
+<div class="page-heading"><div><div class="eyebrow">YOUR WORKSPACE AT A GLANCE</div><h1>Overview</h1><p>Keep invoice review moving, from intake to approved export.</p></div><button class="button primary" @onclick="() => upload = true">@(Demo.Enabled ? "＋ Add sample" : "＋ Upload invoice")</button></div>
 @if (invoices is null) { <div class="panel loading" role="status">Loading your workspace…</div> }
 else
 {

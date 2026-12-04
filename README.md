@@ -20,6 +20,7 @@ Built with **.NET 10, Blazor Server, Entity Framework Core, and SQLite**. The wo
 - **Approval and revisions:** locked approved records, stale-edit protection, and reopening as a new draft revision.
 - **Signed webhook delivery:** immutable JSON outbox, HMAC verification, bounded retries, delivery history, and a local n8n/Postgres receiver with durable deduplication.
 - **Traceable exports:** immutable CSV snapshots, spreadsheet-formula protection, and timestamped activity for review and export actions.
+- **Restricted visitor demo:** isolated temporary workspaces, packaged samples only, automatic expiry, bounded changes and reset, with external integrations disabled on the server.
 
 The sample workflow runs without external services or API keys. Recognized sample PDFs and images use deterministic extraction based on exact file hashes; other documents open with empty fields for manual entry. All included invoices and suppliers are fictional. Live mode requires explicit server configuration and a per-upload selection; the [extraction guide](docs/IMAGE_AND_LIVE_EXTRACTION.md) documents its boundaries and verification.
 
@@ -84,6 +85,14 @@ The application is available at **http://127.0.0.1:3000/invoices**. Sign in with
 
 Local data is stored in `src/InvoiceDesk/App_Data/`, outside the web root and excluded from Git. The optional `InvoiceDesk__DataDirectory` environment variable sets an alternative storage location.
 
+### Restricted demo without an account
+
+```sh
+docker compose -f compose.demo.yaml up --build -d --wait --wait-timeout 180
+```
+
+Open **http://localhost:5081/demo** for a private 30-minute sample workspace. This separate profile requires no credentials or n8n, accepts only packaged synthetic documents, and disables live extraction, account management and webhook delivery. Native alternative after package restore: `python3 tools/run_demo.py`. [Demo guide, limits and deployment configuration](docs/PUBLIC_DEMO.md).
+
 ### Sample workflow
 
 1. Open **Cedar Office / CO-2026-072** to inspect its totals discrepancy.
@@ -99,12 +108,12 @@ dotnet build --no-restore -c Release
 dotnet test --no-restore -c Release
 ```
 
-Recorded verification includes **169 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, **six image/settings groups**, **seven account/isolation groups**, **five delivery groups**, and **eight purchasing groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
+Recorded verification includes **191 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, **six image/settings groups**, **seven account/isolation groups**, **five delivery groups**, **eight purchasing groups**, and **eight restricted-demo groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
 
 Tests use real temporary SQLite databases and cover monetary rules, approval rejection, concurrent updates, duplicate intake, immutable exports, CSV escaping, PDF validation, and seed persistence. Queue tests use real SQLite and a fake clock to exercise retries, competing claims, cancellation, and lease recovery. Browser checks exercise the complete review workflow, downloads, stale tabs, filters, pagination, and keyboard navigation.
 
-[Purchase-order matching and business duplicates](docs/PURCHASE_ORDER_MATCHING.md) · [Accounts and workspace isolation](docs/ACCOUNTS_AND_WORKSPACES.md) · [Image and live extraction](docs/IMAGE_AND_LIVE_EXTRACTION.md) · [Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
+[Restricted demo and release checks](docs/PUBLIC_DEMO.md) · [Purchase-order matching and business duplicates](docs/PURCHASE_ORDER_MATCHING.md) · [Accounts and workspace isolation](docs/ACCOUNTS_AND_WORKSPACES.md) · [Image and live extraction](docs/IMAGE_AND_LIVE_EXTRACTION.md) · [Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
 
 ## Scope
 
-The current release is an authenticated local application supporting documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. The local n8n receiver stores synthetic receipts; CRM/accounting actions and restricted public-demo hosting remain outside this release. Delivery is at least once; each receiver must verify signatures and deduplicate stable keys. Matching is two-way review rather than a payment or goods-receipt ledger; justified business exceptions can be approved, while arithmetic errors remain blocked. Accounts are owner-provisioned; public registration, MFA and email recovery are outside this release.
+The authenticated profile supports documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. The restricted profile serves packaged samples in temporary visitor workspaces; no public instance is hosted. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. The local n8n receiver stores synthetic receipts; CRM/accounting actions remain outside this release. Delivery is at least once; each receiver must verify signatures and deduplicate stable keys. Matching is two-way review rather than a payment or goods-receipt ledger; justified business exceptions can be approved, while arithmetic errors remain blocked. Accounts are owner-provisioned; public registration, MFA and email recovery are outside this release.

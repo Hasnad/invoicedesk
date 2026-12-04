@@ -1,17 +1,27 @@
 @inject InvoiceDesk.Features.Extraction.ExtractionOptions Extraction
 @inject IWorkspaceAccess Access
+@inject DemoOptions Demo
+@inject InvoiceDesk.Features.Extraction.DemoExtractor Fixtures
 @inject InvoiceService Service
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @if (Open)
 {
     <dialog @ref="dialog" class="upload-dialog" aria-labelledby="upload-title">
-        <div class="section-head"><h2 id="upload-title">Upload an invoice</h2><button class="icon-button" @onclick="Close" disabled="@busy" aria-label="Close upload" data-close-dialog>×</button></div>
+        <div class="section-head"><h2 id="upload-title">@(Demo.Enabled ? "Add a sample invoice" : "Upload an invoice")</h2><button class="icon-button" @onclick="Close" disabled="@busy" aria-label="Close upload" data-close-dialog>×</button></div>
+        @if (Demo.Enabled)
+        {
+            <p>Only the packaged fictional PDF, PNG and JPEG samples can enter this workspace. Arbitrary files and live extraction are blocked by the server.</p>
+            <form method="post" action="/demo/fixtures" data-enhance="false"><AntiforgeryToken /><div class="form-field"><label for="demo-fixture">Sample document</label><select id="demo-fixture" name="fixture">@foreach (var fixture in fixtures) { <option value="@fixture.File">@fixture.File</option> }</select></div><button class="button primary" type="submit">Add selected sample</button></form>
+        }
+        else
+        {
         <p>PDF, PNG or JPEG · up to 10 MiB · PDF: 10 pages · image: 20 megapixels</p>
         <div class="notice info">Demo extraction recognizes packaged samples only. Other documents require manual entry. Demo uploads stay local.</div>
         <div class="form-field"><label for="extraction-mode">Extraction mode</label><select id="extraction-mode" @bind="useLive" disabled="@busy"><option value="false">Demo · local fixture matching</option><option value="true" disabled="@(!Extraction.Ready || !isOwner)">Live · OpenAI @(!isOwner ? "(owner only)" : Extraction.Ready ? "" : "(unavailable)")</option></select><small>@if (isOwner) { <span>Provider: @Extraction.Status · <a href="/settings">Configuration details</a></span> } else { <span>Live extraction is managed by the workspace owner.</span> }</small></div>
         @if (useLive) { <div class="notice warning">This document will be sent to OpenAI for extraction and may incur API charges. Human review is still required.</div> }
         <label class="dropzone"><span class="upload-symbol" aria-hidden="true">↑</span><strong>Choose an invoice document</strong><span>Synthetic or trusted local documents</span><InputFile OnChange="Upload" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg" disabled="@busy" /></label>
+        }
         @if (busy) { <p role="status">Validating and saving your document… <progress max="100" value="@progress"></progress></p> }
         @if (error is not null) { <div class="notice error" role="alert">@error</div> }
         <div class="dialog-footer"><a href="/samples/northstar.pdf" download data-enhance-nav="false">Download sample invoice ↗</a><button class="button secondary" @onclick="Close" disabled="@busy">Cancel</button></div>
@@ -28,7 +38,8 @@
         if (!Open) shown = false;
     }
     private bool busy, useLive, isOwner;
-    protected override async Task OnInitializedAsync() => isOwner = (await Access.RequireAsync()).IsOwner;
+    private List<InvoiceDesk.Features.Extraction.Fixture> fixtures = [];
+    protected override async Task OnInitializedAsync() { isOwner = (await Access.RequireAsync()).IsOwner; if (Demo.Enabled) fixtures = await Fixtures.FixturesAsync(); }
     private int progress;
     private string? error;
     private async Task Close() { error = null; useLive = false; await OpenChanged.InvokeAsync(false); }

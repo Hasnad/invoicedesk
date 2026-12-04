@@ -7,6 +7,7 @@ namespace InvoiceDesk.Data;
 
 public class InvoiceDb(DbContextOptions<InvoiceDb> options) : IdentityDbContext<AppUser>(options)
 {
+    public DbSet<DemoSession> DemoSessions => Set<DemoSession>();
     public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
     public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
     public DbSet<PurchaseOrderEvent> PurchaseOrderEvents => Set<PurchaseOrderEvent>();
@@ -27,6 +28,9 @@ public class InvoiceDb(DbContextOptions<InvoiceDb> options) : IdentityDbContext<
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+        b.Entity<DemoSession>().HasOne<Workspace>().WithMany().HasForeignKey(s => s.WorkspaceId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<DemoSession>().HasIndex(s => s.WorkspaceId).IsUnique();
+        b.Entity<DemoSession>().HasIndex(s => s.ExpiresUtc);
         b.Entity<WebhookDestination>().HasOne<Workspace>().WithMany().HasForeignKey(d => d.WorkspaceId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<WebhookDestination>().Property(d => d.Version).IsConcurrencyToken();
         b.Entity<ExportDelivery>().HasOne<Invoice>().WithMany().HasForeignKey(d => d.InvoiceId).OnDelete(DeleteBehavior.Restrict);

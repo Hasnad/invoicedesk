@@ -50,13 +50,13 @@ M1 is delivered. Further authorized work follows the issue-linked sequence in [d
 
 ## M4 — Portfolio release preparation
 
-- [ ] Implement a server-enforced public demo mode with fixture-only intake, per-session isolation, no live AI, no custom webhooks, and bounded reset/retention.
-- [ ] Review access controls, rate/size limits, log redaction, dependency versions, and configuration defaults.
+- [x] Implement a server-enforced public demo mode with fixture-only intake, per-session isolation, no live AI, no custom webhooks, and bounded reset/retention.
+- [x] Review access controls, rate/size limits, log redaction, dependency versions, and configuration defaults.
 - [x] Add CI restore/build/tests, Docker packaging, persistent volume documentation, and health checks.
 - [ ] Reproduce local startup and container startup from a clean checkout.
 - [ ] Capture actual screens and record a 60–90 second walkthrough.
 - [ ] Finish README, architecture notes, honest limitations, and license decision.
-- [ ] Prepare deployment instructions and environment variables. Deploy only when the user requests a destination.
+- [x] Prepare deployment instructions and environment variables. Deploy only when the user requests a destination.
 
 ## Evidence log
 
@@ -102,3 +102,8 @@ Issue #7 adds owner-managed immutable destinations, approved-revision JSON snaps
 ### 2026-12-04 — Purchase-order matching and business duplicates
 
 Issue #8 adds workspace purchase orders with immutable terms/items, owner status history, manual invoice item mapping, absolute quantity/price tolerances and cumulative latest-approval reservations. Normalized supplier/invoice identities flag potentially duplicate bills across different source hashes; financial amounts remain untouched. Business warnings require fresh assessment fingerprints and a 10–500 character reason. Approval commits the immutable review report, financial revision, CSV and activity together. Locked restore, zero-warning Release build, all 169 tests, migration drift and eight document hashes passed. All 45 browser groups passed, including eight purchasing groups and all prior invoice/image/extraction/account/delivery groups. The old-schema upgrade and all three real existing outbox hashes were preserved. [Behavior, screenshots, run commands, evidence and limitations](docs/PURCHASE_ORDER_MATCHING.md). Matching is two-way review; quantity reservations are not a payment ledger. Next: issue #9, restricted public-demo mode and release checks.
+
+
+### 2026-12-04 — Restricted demo and release checks
+
+Issue #9 adds a separate Production demo profile with packaged-only intake, temporary per-visit workspaces, non-sliding session expiry, reset/end controls, transactional cleanup and bounded changes. Server services deny live extraction, arbitrary uploads, owner settings and webhook delivery; startup refuses credentials, integration settings and existing normal data. Added the real session migration, trusted-proxy validation, resource controls, minimal readiness, logging restrictions and a dependency-advisory gate. Locked restore, zero-warning Release build, all 191 tests, migration drift and eight fixture hashes passed. All 53 browser groups passed (45 existing plus eight restricted-demo), with a final container run reporting no page/console errors. Both Compose profiles passed direct smoke/recreation; the normal stack preserved n8n receipts, and the restricted app had no default IPv4 route. [Run commands, actual screens, evidence and deployment preparation](docs/PUBLIC_DEMO.md). The local rootless daemon lacks cgroups, so kernel resource-limit enforcement remains unverified locally; CI checks the declared limits on its standard runner and builds the multi-stage image from a clean checkout. No host was deployed, paid provider used or independent security review performed. The recorded walkthrough and portfolio packaging remain issue #10.
