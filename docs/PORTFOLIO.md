@@ -33,7 +33,7 @@ The preceding application release (#9 / PR #18) verified the following **53 brow
 | Purchase orders/duplicates | 8 | [Results](purchasing-ui-results.json): explicit mapping, exceptions, immutable reports, roles and mobile controls |
 | Restricted visitor profile | 8 | [Results](public-demo-ui-results.json): isolated visitors, source denial, sample-only entry, reset/expiry and end visit |
 
-[PR #18's exact-head CI run](https://github.com/Hasnad/invoicedesk/actions/runs/47253620803) passed build/tests and both clean Docker Compose smoke/recreation jobs before merge. The restricted smoke additionally checked actual cgroup-v2 memory/CPU/PID limits; the normal stack verified signed n8n/PostgreSQL receipts and persistence. This update follows the same three-job CI gate, with its final result linked from the feature PR and parent tracker.
+[PR #18's exact-head CI run](https://github.com/Hasnad/invoicedesk/actions/runs/47253620803) passed build/tests and both clean Docker Compose smoke/recreation jobs before merge. The restricted smoke additionally checked actual cgroup-v2 memory/CPU/PID limits; the normal stack verified signed n8n/PostgreSQL receipts and persistence. This update follows the same three-job CI gate, with its final result linked from [PR #19](https://github.com/Hasnad/invoicedesk/pull/19) and the parent tracker.
 
 ## Commands
 

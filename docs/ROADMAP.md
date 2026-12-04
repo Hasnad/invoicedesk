@@ -14,7 +14,7 @@ The initial M1 review workflow was committed as [7b19150](https://github.com/Has
 | 6 | [#7](https://github.com/Hasnad/invoicedesk/issues/7) | Signed outbox and local n8n delivery | #3, #6 | [PR #16](https://github.com/Hasnad/invoicedesk/pull/16) · 144 tests + 37 browser groups · [evidence](WEBHOOK_DELIVERY.md) |
 | 7 | [#8](https://github.com/Hasnad/invoicedesk/issues/8) | Purchase-order matching and business duplicates | #6 | [PR #17](https://github.com/Hasnad/invoicedesk/pull/17) · 169 tests + 45 browser groups · [evidence](PURCHASE_ORDER_MATCHING.md) |
 | 8 | [#9](https://github.com/Hasnad/invoicedesk/issues/9) | Restricted public-demo mode and release checks | #5, #6, #7 | [PR #18](https://github.com/Hasnad/invoicedesk/pull/18) · 191 tests + 53 browser groups; container checks passed · [evidence](PUBLIC_DEMO.md) |
-| 9 | [#10](https://github.com/Hasnad/invoicedesk/issues/10) | Portfolio evidence and walkthrough | Verified features | [Recorded evidence](PORTFOLIO.md) · 69-second walkthrough, four captures and CV summary; PR pending |
+| 9 | [#10](https://github.com/Hasnad/invoicedesk/issues/10) | Portfolio evidence and walkthrough | Verified features | [PR #19](https://github.com/Hasnad/invoicedesk/pull/19) · 69-second walkthrough, four captures and CV summary · [evidence](PORTFOLIO.md) |
 
 ## Delivery gates
 
