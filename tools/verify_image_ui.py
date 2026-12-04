@@ -58,6 +58,10 @@ with sync_playwright() as pw:
     assert 'sandbox' in source.headers['content-security-policy']
     assert source.body() == (ROOT / 'samples/northstar-scan.png').read_bytes()
     page.screenshot(path=str(OUT / 'image-review-desktop.png'), full_page=True)
+    page.get_by_role('button', name='Run business checks').click()
+    expect(page.locator('.business-report')).to_be_visible()
+    if page.locator('#exception-reason').count():
+        page.locator('#exception-reason').fill('Synthetic alternate-format sample reviewed alongside the existing PDF.')
     page.get_by_role('button', name='Approve invoice').click()
     expect(page.locator('.approved-actions')).to_be_visible()
     with page.expect_download() as csv:
@@ -82,6 +86,10 @@ with sync_playwright() as pw:
     page.get_by_role('button', name='Approve invoice').click()
     expect(page.get_by_role('alert')).to_contain_text('Approval blocked')
     page.locator('#Total').fill('60'); page.locator('#Total').press('Tab')
+    page.get_by_role('button', name='Run business checks').click()
+    expect(page.locator('.business-report')).to_be_visible()
+    if page.locator('#exception-reason').count():
+        page.locator('#exception-reason').fill('Synthetic JPEG example reviewed alongside the existing corrected PDF.')
     page.get_by_role('button', name='Approve invoice').click()
     expect(page.locator('.approved-actions')).to_be_visible()
     check('JPEG review fits mobile, preserves source totals, and requires correction before approval')

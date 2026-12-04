@@ -3,6 +3,8 @@
 @inject InvoiceDesk.Features.Extraction.ExtractionControls Controls
 @inject IWorkspaceAccess Access
 @inject InvoiceService Service
+@inject PurchaseOrderService Orders
+@inject BusinessReviewService Business
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 <PageTitle>Review invoice · InvoiceDesk</PageTitle>
@@ -38,7 +40,7 @@ else
                 else if (issues.Count > 0) { <div class="validation-summary" role="status"><strong>! @issues.Count issue(s) to resolve</strong><span>Approval is blocked until every check passes.</span><ul>@foreach (var issue in issues) { <li><a href="#@issue.Field.Replace("[", "-").Replace("]", "").Replace(".", "-")">@issue.Message</a></li> }</ul></div> }
                 else { <div class="validation-ok">✓ All arithmetic and required-field checks pass.</div> }
                 <EditForm @key="editContext" EditContext="editContext" OnSubmit="SaveDraft" FormName="invoice-review">
-                    <fieldset disabled="@(approved || busy || Locked)">
+                    <fieldset disabled="@(approved || busy || Locked || businessBusy)">
                         <div class="form-section"><h3><span>01</span> Supplier</h3><div class="form-field"><label for="SupplierName">Supplier name <span class="required">*</span></label><InputText id="SupplierName" @bind-Value="draft.SupplierName" class="@FieldClass("SupplierName")" />@FieldIssue("SupplierName")</div><div class="form-field"><label for="SupplierEmail">Supplier email <span class="optional">optional</span></label><InputText id="SupplierEmail" @bind-Value="draft.SupplierEmail" class="@FieldClass("SupplierEmail")" />@FieldIssue("SupplierEmail")</div></div>
                         <div class="form-section"><h3><span>02</span> Invoice details</h3><div class="two-col"><div class="form-field"><label for="InvoiceNumber">Invoice number <span class="required">*</span></label><InputText id="InvoiceNumber" @bind-Value="draft.InvoiceNumber" class="@FieldClass("InvoiceNumber")" />@FieldIssue("InvoiceNumber")</div><div class="form-field"><label for="Currency">Currency <span class="required">*</span></label><InputSelect id="Currency" @bind-Value="draft.Currency" class="@FieldClass("Currency")"><option value="">Select currency</option>@foreach (var currencyCode in Money.Currencies) { <option value="@currencyCode">@currencyCode</option> }</InputSelect>@FieldIssue("Currency")</div><div class="form-field"><label for="InvoiceDate">Invoice date <span class="required">*</span></label><InputDate id="InvoiceDate" @bind-Value="draft.InvoiceDate" class="@FieldClass("InvoiceDate")" />@FieldIssue("InvoiceDate")</div><div class="form-field"><label for="DueDate">Due date <span class="optional">optional</span></label><InputDate id="DueDate" @bind-Value="draft.DueDate" class="@FieldClass("DueDate")" />@FieldIssue("DueDate")</div></div></div>
                         <div class="form-section"><div class="section-head compact"><h3><span>03</span> Line items</h3><button class="text-button" type="button" @onclick="AddLine" disabled="@(draft.Lines.Count >= 100)">＋ Add line</button></div>@FieldIssue("Lines")
@@ -55,9 +57,21 @@ else
                             }
                             <p class="field-help">Tax and discount are amounts, not rates. Each line is rounded to 2 decimals, midpoint away from zero.</p>
                         </div>
+                        <div class="form-section business-checks"><h3><span>05</span> Purchasing checks</h3><p>Two-way matching is optional. Duplicate checks run for every approval, including invoices without an order.</p>
+                            <div class="form-field"><label for="invoice-order">Purchase order</label><InputSelect TValue="Guid?" id="invoice-order" Value="draft.PurchaseOrderId" ValueChanged="SelectOrder" ValueExpression="() => draft.PurchaseOrderId"><option value="">No purchase order</option>@foreach (var order in orders) { <option value="@order.Id">@order.Number · @order.SupplierName · @order.Currency @(order.Closed ? "(closed · exception required)" : "")</option> }</InputSelect></div>
+                            @if (orders.FirstOrDefault(p => p.Id == draft.PurchaseOrderId) is PurchaseOrder selectedOrder)
+                            {
+                                @for (var position = 0; position < draft.Lines.Count; position++) { var index = position; var mapped = draft.Lines[index]; <div class="form-field"><label for="@($"match-line-{index}")">Map line @(index + 1): @mapped.Description</label><InputSelect TValue="Guid?" id="@($"match-line-{index}")" @bind-Value="mapped.PurchaseOrderLineId"><option value="">Unmatched item</option>@foreach (var item in selectedOrder.Lines.OrderBy(l => l.Position)) { <option value="@item.Id">@item.ItemCode · @item.Description</option> }</InputSelect></div> }
+                            }
+                            @if (!approved) { <button class="button secondary" type="button" @onclick="EvaluateBusiness" disabled="@businessBusy">@(businessBusy ? "Checking…" : "Run business checks")</button> }
+                            @if (businessNotice is not null) { <p class="field-help" role="status">@businessNotice</p> }
+                            @if (businessReport is null) { <p class="field-help">Run checks after changing invoice data or mappings. Approval always rechecks current workspace records.</p> }
+                            <BusinessReportView Report="businessReport" />
+                            @if (!approved && businessReport?.Warnings.Count > 0) { <div class="form-field"><label for="exception-reason">Exception reason (10–500 characters)</label><InputTextArea id="exception-reason" @bind-Value="draft.ExceptionReason" maxlength="500" rows="3" /><p class="field-help">Explain why these business warnings are acceptable. Approval stores your reason, identity and the complete check result. Arithmetic cannot be overridden.</p></div> }
+                        </div>
                     </fieldset>
                     <ValidationSummary />
-                    @if (!approved && !Locked) { <div class="review-actions"><span class="save-state"><i class="dot @(dirty ? "warning-dot" : "success-dot")"></i>@(busy ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved")</span><div><button class="button secondary" type="submit" disabled="@busy">Save draft</button><button class="button primary" type="button" @onclick="Approve" disabled="@busy">✓ Approve invoice</button></div></div> }
+                    @if (!approved && !Locked) { <div class="review-actions"><span class="save-state"><i class="dot @(dirty ? "warning-dot" : "success-dot")"></i>@(busy ? "Saving…" : dirty ? "Unsaved changes" : "All changes saved")</span><div><button class="button secondary" type="submit" disabled="@(busy || businessBusy)">Save draft</button><button class="button primary" type="button" @onclick="Approve" disabled="@(busy || businessBusy)">✓ Approve invoice</button></div></div> }
                 </EditForm>
                 @if (approved) { <div class="approved-actions"><span class="clean-mark">✓ Approved @detail.Revision.ApprovedUtc?.ToString("dd MMM, HH:mm") UTC</span><div class="actions"><button class="button primary" @onclick="() => Download(detail.Revision.Number)" disabled="@busy">↓ Download CSV</button><button class="button secondary" @onclick="Reopen" disabled="@busy">Reopen as new revision</button></div></div> }
             </section>
@@ -70,6 +84,11 @@ else
         @foreach (var attempt in detail.Attempts) { <div class="activity-row"><div><strong>@attempt.ResultCode</strong><small>@attempt.ProviderKind · @attempt.StartedUtc.ToString("dd MMM HH:mm:ss") → @(attempt.EndedUtc?.ToString("HH:mm:ss") ?? "in progress")</small></div></div> }
         </section>
     }
+    @if (businessHistory.Count > 0)
+    {
+        <section class="panel business-history"><div class="section-head"><div><h2>Approved business reviews</h2><p>Frozen checks and exception decisions for each approved revision.</p></div></div>@foreach (var snapshot in businessHistory) { <div class="revision-row"><div><strong>Revision @detail.Revisions.First(r => r.Id == snapshot.RevisionId).Number · @snapshot.ReviewedBy</strong><small>@snapshot.ReviewedUtc.ToString("dd MMM yyyy HH:mm:ss") UTC · @(snapshot.ExceptionReason.Length == 0 ? "No exceptions" : $"Exception: {snapshot.ExceptionReason}")</small></div><a class="text-button" href="/business-reviews/@Id/@detail.Revisions.First(r => r.Id == snapshot.RevisionId).Number" data-enhance-nav="false">Review JSON</a></div> }</section>
+    }
+    else if (approved) { <p class="field-help">This revision was approved before business-review snapshots were introduced; no historical match is inferred.</p> }
     <DeliveryPanel @key="Id" InvoiceId="Id" Revisions="detail.Revisions" OnChanged="RefreshActivity" />
     <div class="review-bottom-grid"><section class="panel"><div class="section-head"><div><h2>Revision &amp; export history</h2><p>Approved snapshots stay unchanged after reopening.</p></div></div>@foreach (var revision in detail.Revisions.OrderByDescending(x => x.Number)) { <div class="revision-row"><div><strong>Revision @revision.Number</strong><small>@revision.State · @revision.Currency @revision.Total?.ToString("N2")</small></div>@if (revision.State == "Approved") { <button class="text-button" @onclick="() => Download(revision.Number)" disabled="@busy">Download CSV r@(revision.Number) ↓</button> } else { <span class="badge neutral">Draft · no export yet</span> }</div> }</section>
     <section class="panel"><div class="section-head"><div><h2>Invoice activity</h2><p>Operator actions · UTC</p></div><button class="text-button" @onclick="RefreshActivity">Refresh</button></div>@foreach (var a in detail.Activity.Take(6)) { <div class="activity-row"><span class="activity-symbol" aria-hidden="true">✓</span><div><strong>@a.Action <span class="optional">r@(a.Revision)</span></strong><small>@a.Result</small></div><time>@a.OccurredUtc.ToString("HH:mm:ss")</time></div> }</section></div>
@@ -115,6 +134,11 @@ else
     private Draft? draft;
     private EditContext? editContext;
     private List<Issue> issues = [];
+    private List<PurchaseOrder> orders = [];
+    private List<BusinessReviewSnapshot> businessHistory = [];
+    private BusinessReport? businessReport;
+    private string? businessNotice;
+    private bool businessBusy;
     private bool loading = true, dirty, busy, failed, conflict, isOwner;
     private string? message;
     private string BackUrl => ReturnTo is not null && (ReturnTo == "/invoices" || ReturnTo.StartsWith("/invoices?", StringComparison.Ordinal)) ? ReturnTo : "/invoices";
@@ -124,14 +148,36 @@ else
         detail = await Service.GetAsync(Id);
         if (detail is null) return;
         draft = Draft.From(detail.Revision); editContext = new EditContext(draft);
-        editContext.OnFieldChanged += (_, _) => { dirty = true; Validate(); };
+        editContext.OnFieldChanged += (_, e) =>
+        {
+            dirty = true; Validate();
+            if (e.FieldIdentifier.FieldName != nameof(Draft.ExceptionReason)) InvalidateBusiness();
+        };
+        orders = await Orders.ListAsync(); businessHistory = await Business.HistoryAsync(Id);
+        businessReport = null; businessNotice = null;
+        if (detail.Revision.State == "Approved")
+        {
+            var frozen = businessHistory.FirstOrDefault(r => r.RevisionId == detail.Revision.Id);
+            if (frozen is not null) businessReport = System.Text.Json.JsonSerializer.Deserialize<BusinessReport>(frozen.ReportJson, BusinessReview.Json);
+        }
+        else if (!Locked) await EvaluateBusiness();
         Validate(); dirty = false;
     }
     private void Validate() => issues = draft is null || Locked ? [] : Money.Validate(draft);
     private string FieldClass(string field) => issues.Any(x => x.Field == field) ? "field-invalid" : "";
     private RenderFragment FieldIssue(string field) => b => { var text = string.Join(" ", issues.Where(x => x.Field == field).Select(x => x.Message)); if (text.Length > 0) { b.OpenElement(0, "span"); b.AddAttribute(1, "class", "field-error"); b.AddContent(2, text); b.CloseElement(); } };
-    private void AddLine() { draft!.Lines.Add(new DraftLine { Quantity = 1 }); dirty = true; Validate(); }
-    private void RemoveLine(int index) { draft!.Lines.RemoveAt(index); dirty = true; Validate(); }
+    private void InvalidateBusiness() { draft!.BusinessReviewToken = ""; draft.ExceptionReason = ""; businessReport = null; businessNotice = null; }
+    private void SelectOrder(Guid? id) { draft!.PurchaseOrderId = id; foreach (var line in draft.Lines) line.PurchaseOrderLineId = null; InvalidateBusiness(); dirty = true; }
+    private async Task EvaluateBusiness()
+    {
+        businessBusy = true; businessNotice = null;
+        try { businessReport = await Business.PreviewAsync(Id, draft!, detail!.Invoice.Version); draft!.BusinessReviewToken = businessReport.Token; }
+        catch (InvoiceException ex) { businessReport = null; draft!.BusinessReviewToken = ""; businessNotice = ex.Message; }
+        catch (Exception) { businessNotice = "Business checks are unavailable. Retry before approving an exception."; }
+        finally { businessBusy = false; }
+    }
+    private void AddLine() { InvalidateBusiness(); draft!.Lines.Add(new DraftLine { Quantity = 1 }); dirty = true; Validate(); }
+    private void RemoveLine(int index) { InvalidateBusiness(); draft!.Lines.RemoveAt(index); dirty = true; Validate(); }
     private void Calculate()
     {
         try
@@ -141,7 +187,7 @@ else
                 throw new InvoiceException("Enter quantity, unit price, tax and discount before calculating. Enter zero only when confirmed from the document.");
             foreach (var l in draft.Lines) l.LineTotal = Money.Round(checked(l.Quantity!.Value * l.UnitPrice!.Value));
             draft.Subtotal = draft.Lines.Sum(x => x.LineTotal); draft.Total = draft.Subtotal + draft.Tax - draft.Discount;
-            dirty = true; Validate(); message = "Calculated line totals, subtotal, and total. Check them against the PDF before saving."; failed = false;
+            InvalidateBusiness(); dirty = true; Validate(); message = "Calculated line totals, subtotal, and total. Check them against the PDF before saving."; failed = false;
         }
         catch (InvoiceException ex) { failed = true; message = ex.Message; }
     }

@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Text.Json;
+using InvoiceDesk.Features.Purchasing;
 using InvoiceDesk.Features.Accounts;
 using InvoiceDesk.Data;
 using InvoiceDesk.Features.Exports;
@@ -113,6 +115,7 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
         var user = await access.RequireAsync(ct: ct);
         Money.RequireStorable(input);
         await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
         var invoice = await db.Invoices.Include(x => x.Revisions).ThenInclude(x => x.Lines).AsSingleQuery().SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == user.WorkspaceId, ct) ?? throw new InvoiceException("Invoice not found.");
         CheckVersion(invoice, expectedVersion);
         if (invoice.ExtractionState != "NeedsReview") throw new InvoiceException("Extraction is unfinished. Wait, or choose manual entry before editing or approving.");
@@ -120,13 +123,27 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
         if (revision.State == "Approved") throw new InvoiceException("Approved content is locked. Reopen it as a new revision to edit.");
         var issues = Money.Validate(input);
         if (approve && issues.Count > 0) throw new InvoiceException("Approval blocked. " + string.Join(" ", issues.Select(x => x.Message)));
+        _ = await BusinessReview.ValidateLinksAsync(db, user.WorkspaceId, input, ct);
+        BusinessReport? business = null;
+        if (approve)
+        {
+            business = await BusinessReview.EvaluateAsync(db, invoice, input, ct);
+            if (business.Warnings.Count > 0)
+            {
+                if (input.BusinessReviewToken != business.Token) throw new InvoiceException("Approval blocked. Run business checks again; invoice, order, commitments or duplicate warnings changed.");
+                if (input.ExceptionReason.Trim().Length is < 10 or > 500) throw new InvoiceException("Approval blocked. Enter an exception reason of 10–500 characters acknowledging the displayed business warnings.");
+            }
+        }
         db.Lines.RemoveRange(revision.Lines);
         input.Apply(revision);
         db.Lines.AddRange(revision.Lines);
         invoice.Version = Guid.NewGuid().ToString("N");
         if (approve)
         {
-            revision.State = "Approved"; revision.ApprovedUtc = DateTime.UtcNow;
+            revision.State = "Approved"; revision.ApprovedUtc = clock.GetUtcNow().UtcDateTime;
+            db.BusinessReviews.Add(new BusinessReviewSnapshot { RevisionId = revision.Id, ReportJson = JsonSerializer.Serialize(business, BusinessReview.Json),
+                ExceptionReason = business!.Warnings.Count > 0 ? input.ExceptionReason.Trim() : "", ReviewedBy = user.Name, ReviewedUtc = clock.GetUtcNow().UtcDateTime });
+            Event(db, invoice, user, "Business review recorded", business.Warnings.Count == 0 ? "Business checks passed; approval snapshot frozen." : $"{business.Warnings.Count} warning(s) acknowledged. Reason: {input.ExceptionReason.Trim()}");
             // A snapshot is frozen at approval. Downloading it never rebuilds from the current draft.
             db.Exports.Add(new CsvSnapshot { RevisionId = revision.Id, Content = CsvWriter.Build(revision) });
             Event(db, invoice, user, "Invoice approved", "Validation passed. Revision and CSV snapshot locked.");
@@ -134,6 +151,7 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
         else Event(db, invoice, user, "Draft saved", issues.Count == 0 ? "No validation issues." : $"{issues.Count} validation issue(s) remain.");
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw Stale(); }
+        await tx.CommitAsync(ct);
         return invoice.Version;
     }
 

@@ -1,9 +1,14 @@
 using InvoiceDesk.Data;
+using System.Text.Json.Serialization;
 
 namespace InvoiceDesk.Features.Invoices;
 
 public class Draft
 {
+    // Review metadata is never accepted from extraction or added to the v1 webhook payload.
+    [JsonIgnore] public Guid? PurchaseOrderId { get; set; }
+    [JsonIgnore] public string BusinessReviewToken { get; set; } = "";
+    [JsonIgnore] public string ExceptionReason { get; set; } = "";
     public string SupplierName { get; set; } = "";
     public string SupplierEmail { get; set; } = "";
     public string InvoiceNumber { get; set; } = "";
@@ -18,6 +23,7 @@ public class Draft
 
     public static Draft From(InvoiceRevision r) => new()
     {
+        PurchaseOrderId = r.PurchaseOrderId,
         SupplierName = r.SupplierName,
         SupplierEmail = r.SupplierEmail,
         InvoiceNumber = r.InvoiceNumber,
@@ -29,11 +35,12 @@ public class Draft
         Discount = r.Discount,
         Total = r.Total,
         Lines = r.Lines.OrderBy(x => x.Position).Select(x => new DraftLine
-        { Description = x.Description, Quantity = x.Quantity, UnitPrice = x.UnitPrice, LineTotal = x.LineTotal }).ToList()
+        { PurchaseOrderLineId = x.PurchaseOrderLineId, Description = x.Description, Quantity = x.Quantity, UnitPrice = x.UnitPrice, LineTotal = x.LineTotal }).ToList()
     };
 
     public void Apply(InvoiceRevision r)
     {
+        r.PurchaseOrderId = PurchaseOrderId;
         r.SupplierName = SupplierName.Trim(); r.SupplierEmail = SupplierEmail.Trim();
         r.InvoiceNumber = InvoiceNumber.Trim(); r.InvoiceDate = InvoiceDate; r.DueDate = DueDate;
         r.Currency = Currency.Trim().ToUpperInvariant(); r.Subtotal = Subtotal;
@@ -41,6 +48,7 @@ public class Draft
         r.Lines.Clear();
         r.Lines = Lines.Select((l, i) => new InvoiceLine
         {
+            PurchaseOrderLineId = l.PurchaseOrderLineId,
             RevisionId = r.Id,
             Position = i,
             Description = l.Description.Trim(),
@@ -53,6 +61,7 @@ public class Draft
 
 public class DraftLine
 {
+    [JsonIgnore] public Guid? PurchaseOrderLineId { get; set; }
     public string Description { get; set; } = "";
     public decimal? Quantity { get; set; }
     public decimal? UnitPrice { get; set; }

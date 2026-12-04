@@ -123,6 +123,31 @@ namespace InvoiceDesk.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("InvoiceDesk.Data.BusinessReviewSnapshot", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ExceptionReason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReportJson")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ReviewedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ReviewedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("RevisionId");
+
+                    b.ToTable("BusinessReviews");
+                });
+
             modelBuilder.Entity("InvoiceDesk.Data.CsvSnapshot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -434,6 +459,9 @@ namespace InvoiceDesk.Data.Migrations
                     b.Property<int>("Position")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("PurchaseOrderLineId")
+                        .HasColumnType("TEXT");
+
                     b.Property<long?>("Quantity")
                         .HasColumnType("INTEGER");
 
@@ -444,6 +472,8 @@ namespace InvoiceDesk.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PurchaseOrderLineId");
 
                     b.HasIndex("RevisionId");
 
@@ -482,6 +512,9 @@ namespace InvoiceDesk.Data.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("PurchaseOrderId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("State")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -505,10 +538,126 @@ namespace InvoiceDesk.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PurchaseOrderId");
+
                     b.HasIndex("InvoiceId", "Number")
                         .IsUnique();
 
                     b.ToTable("Revisions");
+                });
+
+            modelBuilder.Entity("InvoiceDesk.Data.PurchaseOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Closed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NumberKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("PriceTolerance")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("QuantityTolerance")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SupplierName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Version")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId", "NumberKey")
+                        .IsUnique();
+
+                    b.ToTable("PurchaseOrders");
+                });
+
+            modelBuilder.Entity("InvoiceDesk.Data.PurchaseOrderEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("OccurredUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseOrderId");
+
+                    b.ToTable("PurchaseOrderEvents");
+                });
+
+            modelBuilder.Entity("InvoiceDesk.Data.PurchaseOrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("PurchaseOrderId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("UnitPrice")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PurchaseOrderId");
+
+                    b.ToTable("PurchaseOrderLines");
                 });
 
             modelBuilder.Entity("InvoiceDesk.Data.WebhookDestination", b =>
@@ -716,6 +865,15 @@ namespace InvoiceDesk.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("InvoiceDesk.Data.BusinessReviewSnapshot", b =>
+                {
+                    b.HasOne("InvoiceDesk.Data.InvoiceRevision", null)
+                        .WithOne()
+                        .HasForeignKey("InvoiceDesk.Data.BusinessReviewSnapshot", "RevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("InvoiceDesk.Data.CsvSnapshot", b =>
                 {
                     b.HasOne("InvoiceDesk.Data.InvoiceRevision", null)
@@ -790,6 +948,11 @@ namespace InvoiceDesk.Data.Migrations
 
             modelBuilder.Entity("InvoiceDesk.Data.InvoiceLine", b =>
                 {
+                    b.HasOne("InvoiceDesk.Data.PurchaseOrderLine", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("InvoiceDesk.Data.InvoiceRevision", null)
                         .WithMany("Lines")
                         .HasForeignKey("RevisionId")
@@ -803,6 +966,38 @@ namespace InvoiceDesk.Data.Migrations
                         .WithMany("Revisions")
                         .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("InvoiceDesk.Data.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("InvoiceDesk.Data.PurchaseOrder", b =>
+                {
+                    b.HasOne("InvoiceDesk.Data.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("InvoiceDesk.Data.PurchaseOrderEvent", b =>
+                {
+                    b.HasOne("InvoiceDesk.Data.PurchaseOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("InvoiceDesk.Data.PurchaseOrderLine", b =>
+                {
+                    b.HasOne("InvoiceDesk.Data.PurchaseOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("PurchaseOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
@@ -872,6 +1067,11 @@ namespace InvoiceDesk.Data.Migrations
                 });
 
             modelBuilder.Entity("InvoiceDesk.Data.InvoiceRevision", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("InvoiceDesk.Data.PurchaseOrder", b =>
                 {
                     b.Navigation("Lines");
                 });

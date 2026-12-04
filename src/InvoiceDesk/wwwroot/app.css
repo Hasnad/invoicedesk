@@ -1464,3 +1464,17 @@
 .delivery-panel select { display: block; max-width: 100%; }
 .delivery-panel small, .webhook-settings small { overflow-wrap: anywhere; }
 .webhook-settings form { margin-top: 24px; }
+
+.business-history { margin-top: 24px; padding: 24px; }
+.business-checks h3, .business-checks p, .business-report { overflow-wrap: anywhere; }
+.business-checks .business-report { margin-top: 16px; }
+.business-report .notice { display: block; }
+.business-report table small { display: block; color: var(--text-secondary, #596579); }
+.business-report .table-scroll, .purchase-order .table-scroll { max-width: 100%; overflow-x: auto; }
+.business-report table { min-width: 480px; }
+.business-report .revision-row, .business-history .revision-row { flex-wrap: wrap; gap: 12px; }
+.business-report details, .purchase-order details { margin-top: 16px; }
+.business-report summary, .purchase-order summary { cursor: pointer; }
+.review-grid > * { min-width: 0; }
+.purchase-order { overflow-wrap: anywhere; }
+.business-checks textarea { width: 100%; min-width: 0; resize: vertical; border: 1px solid #d6ddea; border-radius: 6px; padding: 10px 12px; font: inherit; color: var(--text); background: var(--surface); }

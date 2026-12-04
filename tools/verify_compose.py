@@ -26,6 +26,8 @@ def snapshot(values):
         assert supplier in request(app + "/invoices?q=" + urllib.parse.quote(supplier), authenticated).decode()
     ids = sorted(set(re.findall(r'/invoices/([0-9a-f-]{36})', body)))
     assert len(ids) >= 4
+    orders = request(app + "/purchase-orders", authenticated).decode()
+    assert "PO-NS-2026-104" in orders and "CONSULT" in orders
     sample = request(app + "/samples/northstar.pdf", authenticated)
     assert sample.startswith(b"%PDF-")
     request(n8n + "/healthz/readiness")
