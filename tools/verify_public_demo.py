@@ -4,6 +4,7 @@ import copy
 import html
 import http.cookiejar
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -69,6 +70,16 @@ if __name__ == '__main__':
         container = subprocess.check_output(compose + ['ps', '-q', service], cwd=ROOT, text=True).strip()
         limits = json.loads(subprocess.check_output(['docker', 'inspect', container, '--format', '{{json .HostConfig}}'], text=True))
         assert limits['Memory'] == memory and limits['NanoCpus'] == cpu and limits['PidsLimit'] == pids
+    info = json.loads(subprocess.check_output(['docker', 'info', '--format', '{{json .}}'], text=True))
+    if info['CgroupDriver'] != 'none' and info['CgroupVersion'] == '2':
+        for service, memory, cpu, pids in [('app', 512 * 1024 * 1024, 1_000_000_000, 128), ('ingress', 64 * 1024 * 1024, 250_000_000, 32)]:
+            actual = subprocess.check_output(compose + ['exec', '-T', service, 'cat', '/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/cpu.max', '/sys/fs/cgroup/pids.max'], cwd=ROOT, text=True).split()
+            assert int(actual[0]) == memory and int(actual[1]) * 1_000_000_000 == cpu * int(actual[2]) and int(actual[3]) == pids
+        print('PASS kernel cgroup-v2 memory, CPU and PID limits for app and ingress.')
+    elif os.environ.get('CI') == 'true':
+        raise SystemExit('Release CI requires cgroup-v2 limit enforcement; this daemon cannot verify it.')
+    else:
+        print('LIMITATION kernel resource-cap enforcement unavailable on this local daemon; declared settings only verified.')
     uid = subprocess.check_output(compose + ['exec', '-T', 'app', 'id', '-u'], cwd=ROOT, text=True).strip(); assert uid != '0'
     ingress_uid = subprocess.check_output(compose + ['exec', '-T', 'ingress', 'id', '-u'], cwd=ROOT, text=True).strip(); assert ingress_uid != '0'
     routes = subprocess.check_output(compose + ['exec', '-T', 'app', 'cat', '/proc/net/route'], cwd=ROOT, text=True)
