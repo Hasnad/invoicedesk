@@ -11,7 +11,7 @@ Features are delivered sequentially through issue-linked pull requests. Existing
 | 3 | [#4](https://github.com/Hasnad/invoicedesk/issues/4) | Durable extraction jobs and recovery | #2 | [PR #13](https://github.com/Hasnad/invoicedesk/pull/13) · 45 tests + 19 browser groups passed · [evidence](EXTRACTION_JOBS.md) |
 | 4 | [#5](https://github.com/Hasnad/invoicedesk/issues/5) | Image intake and optional structured extraction | #4 | [PR #14](https://github.com/Hasnad/invoicedesk/pull/14) · 89 tests + 25 browser groups · [evidence](IMAGE_AND_LIVE_EXTRACTION.md) |
 | 5 | [#6](https://github.com/Hasnad/invoicedesk/issues/6) | Identity, roles, and workspace isolation | #4, #5 | [PR #15](https://github.com/Hasnad/invoicedesk/pull/15) · 98 tests + 32 browser groups · [evidence](ACCOUNTS_AND_WORKSPACES.md) |
-| 6 | [#7](https://github.com/Hasnad/invoicedesk/issues/7) | Signed outbox and local n8n delivery | #3, #6 | Planned |
+| 6 | [#7](https://github.com/Hasnad/invoicedesk/issues/7) | Signed outbox and local n8n delivery | #3, #6 | [PR #16](https://github.com/Hasnad/invoicedesk/pull/16) · 144 tests + 37 browser groups · [evidence](WEBHOOK_DELIVERY.md) |
 | 7 | [#8](https://github.com/Hasnad/invoicedesk/issues/8) | Purchase-order matching and business duplicates | #6 | Planned |
 | 8 | [#9](https://github.com/Hasnad/invoicedesk/issues/9) | Restricted public-demo mode and release checks | #5, #6, #7 | Planned |
 | 9 | [#10](https://github.com/Hasnad/invoicedesk/issues/10) | Portfolio evidence and walkthrough | Verified features | Planned |
@@ -20,7 +20,7 @@ Features are delivered sequentially through issue-linked pull requests. Existing
 
 - Acceptance criteria and tests are recorded in each issue and PR.
 - CI must pass for the exact PR head before a squash merge closes the issue.
-- Local Compose includes only generated development secrets, synthetic examples, and persistent local storage. Bringing up n8n is separate from verifying an invoice delivery workflow.
+- Local Compose includes only generated development secrets, synthetic examples, and persistent local storage. The managed receiver workflow and durable deduplication are verified separately from service health.
 - Provider-backed extraction is optional and requires deliberate configuration. No paid request is needed for automated verification.
 - Public-demo restrictions can be implemented locally; publishing to a public host is a separate action requiring a specified destination.
 

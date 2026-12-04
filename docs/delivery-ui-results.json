@@ -1,0 +1,10 @@
+{
+  "checks": [
+    "Owner configures the private local receiver without exposing signing secrets",
+    "Explicit queue persists approved JSON and shows a real failed connection with scheduled retry",
+    "Re-enable and operator retry deliver the original snapshot through n8n; repeated queue is idempotent",
+    "Actual receiver deduplicates a replay and rejects tampered signatures without changing its receipt",
+    "Delivery controls remain usable at 390px without horizontal overflow and with keyboard focus"
+  ],
+  "pageErrors": []
+}

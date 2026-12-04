@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     browser_login(page, BASE)
     page.goto(BASE + '/settings', wait_until='networkidle')
     expect(page.locator('main')).to_contain_text('Status: Disabled')
-    assert page.locator('main input').count() == 0
+    assert page.locator('[data-testid=extraction-settings] input').count() == 0
     with page.expect_download() as sample:
         page.get_by_role('link', name='Download synthetic PNG sample').click()
     assert Path(sample.value.path()).read_bytes() == (ROOT / 'samples/northstar-scan.png').read_bytes()

@@ -35,10 +35,10 @@ M1 is delivered. Further authorized work follows the issue-linked sequence in [d
 
 - [x] Add ASP.NET Core Identity with secure cookie authentication, owner/operator roles, and workspace-scoped access.
 - [x] Protect invoice files, settings, exports, mutations, and diagnostics. Verify cross-workspace denial with two test users.
-- [ ] Add webhook outbox, immutable payload snapshots, idempotency, HMAC signing, host allowlist, and destination enforcement.
-- [ ] Test transient failures, receiver deduplication, redirects, forbidden destinations, concurrent delivery claims, and lost responses.
-- [ ] Add connection settings, delivery history, and manual retry UI.
-- [ ] Provide a local mock receiver or test receiver; do not require a real CRM or n8n account for validation.
+- [x] Add webhook outbox, immutable payload snapshots, idempotency, HMAC signing, host allowlist, and destination enforcement.
+- [x] Test transient failures, receiver deduplication, redirects, forbidden destinations, concurrent delivery claims, and lost responses.
+- [x] Add connection settings, delivery history, and manual retry UI.
+- [x] Provide a local mock receiver or test receiver; do not require a real CRM or n8n account for validation.
 
 ## M4 — Portfolio release preparation
 
@@ -84,3 +84,8 @@ Issue #5 adds validated PNG/JPEG intake and previews, three synthetic image fixt
 ### 2026-12-04 — Accounts and workspace isolation
 
 Issue #6 adds ASP.NET Core Identity, owner/operator roles, workspace-bound records and duplicate constraints, authenticated files/exports/job controls, generated owner bootstrap, operator management, password changes and session revocation. The upgrade adopts existing local data into the default workspace and preserves prior snapshots. All 98 tests passed; nine new Identity/HTTP cases use real cookies, antiforgery and SQLite. All 32 browser groups passed, including seven account/isolation groups with two CLI-provisioned workspaces and an already-open revoked operator circuit. Release build: zero warnings/errors; no migration drift; eight fixture hashes verified. [Configuration, run commands, screenshots, boundaries and evidence](docs/ACCOUNTS_AND_WORKSPACES.md). Local HTTP is an explicit loopback-only development exception; deployment and the M3 webhook outbox remain separate. Next: issue #7.
+
+
+### 2026-12-04 — Signed outbox and local n8n delivery
+
+Issue #7 adds owner-managed immutable destinations, approved-revision JSON snapshots, HMAC envelopes, unique outbox rows, conditional leases, bounded retries, manual recovery, authenticated payload downloads and delivery/attempt activity. The private development receiver verifies signatures and schema before forwarding to the fixed local n8n workflow; a parameterized Postgres upsert durably deduplicates stable IDs and rejects conflicting hashes. All 144 tests passed; Release build had zero warnings/errors; no migration drift; eight fixture hashes verified. All 37 browser groups passed (15 invoice, six image, four queue/restart, seven account/isolation, five delivery), including the real stopped-receiver recovery and open revoked-operator circuit. Actual n8n/Postgres acknowledgement, signature rejection, duplicate/conflict handling, image codecs, non-root execution and named-volume persistence passed. [Protocol, screens, commands, evidence and limitations](docs/WEBHOOK_DELIVERY.md). M3 implementation is complete; external receiver compatibility and public deployment remain unverified. Next: issue #8, purchase-order matching and business duplicates.

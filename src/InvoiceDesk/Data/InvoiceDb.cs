@@ -7,6 +7,9 @@ namespace InvoiceDesk.Data;
 
 public class InvoiceDb(DbContextOptions<InvoiceDb> options) : IdentityDbContext<AppUser>(options)
 {
+    public DbSet<WebhookDestination> Destinations => Set<WebhookDestination>();
+    public DbSet<ExportDelivery> Deliveries => Set<ExportDelivery>();
+    public DbSet<DeliveryAttempt> DeliveryAttempts => Set<DeliveryAttempt>();
     public DbSet<Workspace> Workspaces => Set<Workspace>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceRevision> Revisions => Set<InvoiceRevision>();
@@ -20,6 +23,15 @@ public class InvoiceDb(DbContextOptions<InvoiceDb> options) : IdentityDbContext<
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+        b.Entity<WebhookDestination>().HasOne<Workspace>().WithMany().HasForeignKey(d => d.WorkspaceId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<WebhookDestination>().Property(d => d.Version).IsConcurrencyToken();
+        b.Entity<ExportDelivery>().HasOne<Invoice>().WithMany().HasForeignKey(d => d.InvoiceId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ExportDelivery>().HasOne<InvoiceRevision>().WithMany().HasForeignKey(d => d.RevisionId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ExportDelivery>().HasOne<WebhookDestination>().WithMany().HasForeignKey(d => d.DestinationId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<ExportDelivery>().HasIndex(d => new { d.RevisionId, d.DestinationId }).IsUnique();
+        b.Entity<ExportDelivery>().HasIndex(d => new { d.State, d.NextAttemptUtc });
+        b.Entity<DeliveryAttempt>().HasOne<ExportDelivery>().WithMany().HasForeignKey(a => a.DeliveryId);
+        b.Entity<DeliveryAttempt>().HasIndex(a => new { a.DeliveryId, a.LeaseToken }).IsUnique();
         b.Entity<Workspace>().Property(w => w.Name).HasMaxLength(100);
         b.Entity<Workspace>().HasData(new Workspace { Id = Workspace.LegacyId, Name = "Local workspace" });
         b.Entity<AppUser>().HasOne<Workspace>().WithMany().HasForeignKey(u => u.WorkspaceId).OnDelete(DeleteBehavior.Restrict);

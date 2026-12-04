@@ -41,6 +41,10 @@ if __name__ == "__main__":
     options = args.parse_args()
     values = initialize()
     bootstrap(values)
+    from setup_receiver import setup_receiver
+    from verify_receiver import verify, receipt
+    setup_receiver(values)
+    delivered_id, delivered_hash = verify(values)
     before = snapshot(values)
     compose = ["docker", "compose", "--env-file", str(ENV)]
     subprocess.run(compose + ["exec", "-T", "app", "dotnet", "InvoiceDesk.dll", "--check-image-codecs"], cwd=ROOT, check=True)
@@ -52,4 +56,8 @@ if __name__ == "__main__":
         subprocess.run(compose + ["up", "-d", "--wait", "--wait-timeout", "180"], cwd=ROOT, check=True)
         assert snapshot(values) == before, "Invoice identities changed after container recreation"
         bootstrap(values)
+        setup_receiver(values)
+        persisted = receipt(delivered_id)
+        assert persisted["hash"] == delivered_hash and persisted["duplicates"] == 1
+        print("PASS n8n receipt deduplication survives container recreation.")
         print("PASS app invoice identities and n8n owner survive container recreation with named volumes.")

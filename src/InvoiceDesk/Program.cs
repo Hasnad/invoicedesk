@@ -1,4 +1,5 @@
 using System.Text;
+using InvoiceDesk.Features.Delivery;
 using System.Threading.RateLimiting;
 using InvoiceDesk.Features.Accounts;
 using Microsoft.AspNetCore.Authentication;
@@ -13,6 +14,14 @@ using InvoiceDesk.Features.Invoices;
 using InvoiceDesk.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.DataProtection;
+
+if (args.Contains("--receiver")) { await LocalReceiver.RunAsync(args); return; }
+if (args is ["--receiver-healthcheck"])
+{
+    try { using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) }; Environment.ExitCode = (await client.GetAsync("http://127.0.0.1:8090/health/ready")).IsSuccessStatusCode ? 0 : 1; }
+    catch (Exception) { Environment.ExitCode = 1; }
+    return;
+}
 
 if (args is ["--check-image-codecs"])
 {
@@ -73,7 +82,7 @@ builder.Services.ConfigureApplicationCookie(o =>
     };
     o.Events.OnRedirectToLogin = context =>
     {
-        if (context.Request.Path.StartsWithSegments("/documents") || context.Request.Path.StartsWithSegments("/exports") || context.Request.Path.StartsWithSegments("/samples") || HttpMethods.IsPost(context.Request.Method))
+        if (context.Request.Path.StartsWithSegments("/documents") || context.Request.Path.StartsWithSegments("/deliveries") || context.Request.Path.StartsWithSegments("/exports") || context.Request.Path.StartsWithSegments("/samples") || HttpMethods.IsPost(context.Request.Method))
             context.Response.StatusCode = 401;
         else context.Response.Redirect(context.RedirectUri);
         return Task.CompletedTask;
@@ -101,6 +110,16 @@ builder.Services.AddHttpClient<OpenAiExtractor>(client => client.Timeout = Timeo
     .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
     .RemoveAllLoggers();
 builder.Services.AddSingleton<IInvoiceExtractor, ExtractionRouter>();
+var webhookOptions = builder.Configuration.GetSection("InvoiceDesk:Webhooks").Get<WebhookOptions>() ?? new();
+builder.Services.AddSingleton(webhookOptions);
+builder.Services.AddSingleton<IWebhookDns, WebhookDns>();
+builder.Services.AddSingleton(sp => new DestinationPolicy(webhookOptions, sp.GetRequiredService<IWebhookDns>(), builder.Environment.IsDevelopment()));
+builder.Services.AddHttpClient<IWebhookSender, WebhookSender>(client => client.Timeout = Timeout.InfiniteTimeSpan)
+    .ConfigurePrimaryHttpMessageHandler(sp => new SocketsHttpHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(5), PooledConnectionLifetime = TimeSpan.FromMinutes(1), ConnectCallback = sp.GetRequiredService<DestinationPolicy>().ConnectAsync }).RemoveAllLoggers();
+builder.Services.AddSingleton<DeliveryQueue>();
+builder.Services.AddHostedService<DeliveryWorker>();
+builder.Services.AddScoped<WebhookService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ExtractionRetryPolicy>();
 builder.Services.AddSingleton<ExtractionQueue>();
@@ -148,6 +167,12 @@ app.MapGet("/samples/{filename}", async (string filename, DemoExtractor extracto
 {
     if (!(await extractor.FixturesAsync(ct)).Any(x => x.File == filename)) return Results.NotFound();
     return Results.File(Path.Combine(paths.Samples, filename), filename.EndsWith(".png") ? "image/png" : filename.EndsWith(".jpg") ? "image/jpeg" : "application/pdf", filename);
+});
+app.MapGet("/deliveries/{id:guid}/payload", async (Guid id, WebhookService service, HttpContext ctx, CancellationToken ct) =>
+{
+    ctx.Response.Headers.CacheControl = "no-store";
+    try { return Results.File(System.Text.Encoding.UTF8.GetBytes(await service.PayloadAsync(id, ct)), "application/json", $"delivery-{id:D}.json"); }
+    catch (InvoiceException) { return Results.NotFound(); }
 });
 app.MapGet("/exports/{id:guid}/{revision:int}", async (Guid id, int revision, InvoiceService service, CancellationToken ct) =>
 {

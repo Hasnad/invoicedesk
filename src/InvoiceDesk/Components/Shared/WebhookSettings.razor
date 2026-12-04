@@ -1,0 +1,35 @@
+@inject WebhookService Webhooks
+@inject WebhookOptions Options
+<section class="panel settings-panel webhook-settings"><h2>Webhook destinations</h2><p>Only approved revision snapshots are sent, after an explicit queue action. Receivers must verify signatures and deduplicate the stable delivery key.</p>
+@if (notice is not null) { <div class="notice @(error ? "error" : "info")" role="@(error ? "alert" : "status")">@notice</div> }
+@if (destinations.Count == 0) { <p>No destinations configured. Outbound delivery is off until an owner adds one.</p> }
+@foreach (var destination in destinations) { <div class="revision-row"><div><strong>@destination.Name</strong><small>@destination.Url · key alias @destination.KeyName · @(destination.Enabled ? "Enabled" : "Disabled")</small></div><button class="button secondary" @onclick="() => Toggle(destination)" disabled="@busy">@(destination.Enabled ? "Disable destination" : "Enable destination")</button></div> }
+@if (Options.SigningKeys.Keys.Any(Options.HasKey))
+{
+    <EditForm Model="input" OnSubmit="Add" FormName="webhook-destination"><div class="form-field"><label for="destination-name">Destination name</label><InputText id="destination-name" @bind-Value="input.Name" maxlength="80" /></div><div class="form-field"><label for="destination-url">Receiver URL</label><InputText id="destination-url" @bind-Value="input.Url" maxlength="2048" /></div><div class="form-field"><label for="destination-key">Signing key alias</label><InputSelect id="destination-key" @bind-Value="input.Key"><option value="">Select configured key</option>@foreach (var key in Options.SigningKeys.Keys.Where(Options.HasKey)) { <option value="@key">@key</option> }</InputSelect></div><p class="field-help">Key values stay in server settings. URLs and key aliases cannot be edited after creation; add a new destination to change them.</p><button class="button primary" type="submit" disabled="@busy">Add destination</button></EditForm>
+}
+else { <p>Configure server signing keys and an HTTPS host allowlist to enable delivery. The local Compose profile generates a key for its synthetic receiver.</p> }
+</section>
+@code {
+    private sealed class Input { public string Name { get; set; } = ""; public string Url { get; set; } = ""; public string Key { get; set; } = ""; }
+    private Input input = new();
+    private List<WebhookDestination> destinations = [];
+    private string? notice; private bool busy, error;
+    protected override async Task OnInitializedAsync() => destinations = await Webhooks.DestinationsAsync();
+    private async Task Add()
+    {
+        busy = true; notice = null; error = false;
+        try { await Webhooks.AddDestinationAsync(input.Name, input.Url, input.Key); input = new(); destinations = await Webhooks.DestinationsAsync(); notice = "Destination added. Review an approved revision to queue delivery."; }
+        catch (InvoiceException ex) { error = true; notice = ex.Message; }
+        catch (Exception) { error = true; notice = "Destination could not be verified. Check its DNS and server configuration."; }
+        finally { busy = false; }
+    }
+    private async Task Toggle(WebhookDestination destination)
+    {
+        busy = true; notice = null; error = false;
+        try { await Webhooks.ToggleAsync(destination.Id, destination.Version); destinations = await Webhooks.DestinationsAsync(); notice = "Destination updated. Disabling blocks new attempts; an in-flight request may finish."; }
+        catch (InvoiceException ex) { error = true; notice = ex.Message; }
+        catch (Exception) { error = true; notice = "Destination could not be updated. Refresh and try again."; }
+        finally { busy = false; }
+    }
+}

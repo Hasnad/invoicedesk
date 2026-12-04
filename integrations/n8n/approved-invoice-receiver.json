@@ -1,0 +1,99 @@
+{
+  "name": "InvoiceDesk Synthetic Receiver v1",
+  "nodes": [
+    {
+      "id": "invoicedesk-webhook",
+      "name": "Approved invoice",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "invoicedesk-receiver-v1",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "invoicedesk-receiver",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "HEADER_CREDENTIAL_ID",
+          "name": "InvoiceDesk Receiver Header v1"
+        }
+      }
+    },
+    {
+      "id": "invoicedesk-receipt",
+      "name": "Persist receipt once",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.9,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH written AS (\n INSERT INTO invoicedesk.receipts (delivery_id, payload_hash, payload)\n VALUES ($1::uuid, $2, $3::jsonb)\n ON CONFLICT (delivery_id) DO UPDATE\n SET duplicate_count = receipts.duplicate_count + 1\n WHERE receipts.payload_hash = EXCLUDED.payload_hash\n RETURNING delivery_id, payload_hash, duplicate_count\n)\nSELECT COALESCE((SELECT delivery_id FROM written), $1::uuid) AS delivery_id,\n COALESCE((SELECT payload_hash FROM written), '') AS payload_hash,\n EXISTS (SELECT 1 FROM written) AS accepted,\n COALESCE((SELECT duplicate_count FROM written), 0) AS duplicate_count;",
+        "options": {
+          "queryReplacement": "={{ [$json.body.deliveryId, $json.body.payloadHash, JSON.stringify($json.body.payload)] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "POSTGRES_CREDENTIAL_ID",
+          "name": "InvoiceDesk Receipts v1"
+        }
+      }
+    },
+    {
+      "id": "invoicedesk-ack",
+      "name": "Acknowledge committed receipt",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Approved invoice": {
+      "main": [
+        [
+          {
+            "node": "Persist receipt once",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist receipt once": {
+      "main": [
+        [
+          {
+            "node": "Acknowledge committed receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}
