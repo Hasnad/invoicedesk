@@ -2,7 +2,7 @@
 
 Owner: [Syed Hasnad Jami / @Hasnad](https://github.com/Hasnad). Parent tracker: [#1](https://github.com/Hasnad/invoicedesk/issues/1).
 
-Features are delivered sequentially through issue-linked pull requests. Existing invoice review, monetary rules, draft concurrency, and immutable CSV exports remain regression requirements.
+The initial M1 review workflow was committed as [7b19150](https://github.com/Hasnad/invoicedesk/commit/7b19150), before the PR workflow existed; no historical pull request is inferred. Subsequent features are delivered sequentially through issue-linked pull requests. Existing invoice review, monetary rules, draft concurrency, and immutable CSV exports remain regression requirements.
 
 | Order | Issue | Feature | Depends on | Status / evidence |
 | --- | --- | --- | --- | --- |
@@ -14,7 +14,7 @@ Features are delivered sequentially through issue-linked pull requests. Existing
 | 6 | [#7](https://github.com/Hasnad/invoicedesk/issues/7) | Signed outbox and local n8n delivery | #3, #6 | [PR #16](https://github.com/Hasnad/invoicedesk/pull/16) · 144 tests + 37 browser groups · [evidence](WEBHOOK_DELIVERY.md) |
 | 7 | [#8](https://github.com/Hasnad/invoicedesk/issues/8) | Purchase-order matching and business duplicates | #6 | [PR #17](https://github.com/Hasnad/invoicedesk/pull/17) · 169 tests + 45 browser groups · [evidence](PURCHASE_ORDER_MATCHING.md) |
 | 8 | [#9](https://github.com/Hasnad/invoicedesk/issues/9) | Restricted public-demo mode and release checks | #5, #6, #7 | [PR #18](https://github.com/Hasnad/invoicedesk/pull/18) · 191 tests + 53 browser groups; container checks passed · [evidence](PUBLIC_DEMO.md) |
-| 9 | [#10](https://github.com/Hasnad/invoicedesk/issues/10) | Portfolio evidence and walkthrough | Verified features | Planned |
+| 9 | [#10](https://github.com/Hasnad/invoicedesk/issues/10) | Portfolio evidence and walkthrough | Verified features | [Recorded evidence](PORTFOLIO.md) · 69-second walkthrough, four captures and CV summary; PR pending |
 
 ## Delivery gates
 
