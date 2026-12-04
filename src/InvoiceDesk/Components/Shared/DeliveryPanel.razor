@@ -1,0 +1,70 @@
+@implements IDisposable
+@inject WebhookService Webhooks
+<section class="panel delivery-panel"><div class="section-head"><div><h2>Webhook delivery</h2><p>Approved snapshots · at-least-once transport · receiver deduplication required</p></div><button class="text-button" @onclick="RefreshView">Refresh delivery</button></div>
+@if (message is not null) { <div class="notice @(failed ? "error" : "info")" role="@(failed ? "alert" : "status")">@message</div> }
+@if (destinations.Any(d => d.Enabled) && Revisions.Any(r => r.State == "Approved"))
+{
+    <div class="actions"><label>Approved revision <select aria-label="Webhook revision" @bind="revision">@foreach (var r in Revisions.Where(r => r.State == "Approved").OrderByDescending(r => r.Number)) { <option value="@r.Number">Revision @r.Number</option> }</select></label><label>Destination <select aria-label="Webhook destination" @bind="destinationId">@foreach (var d in destinations.Where(d => d.Enabled)) { <option value="@d.Id">@d.Name</option> }</select></label><button class="button primary" @onclick="Queue" disabled="@busy">Queue webhook</button></div>
+}
+else { <p>@(Revisions.Any(r => r.State == "Approved") ? "No enabled destination. Ask the workspace owner to configure delivery." : "Approve a valid revision before queuing delivery.")</p> }
+@if (history.Deliveries.Count == 0) { <p class="field-help">No webhook queued. Downloading CSV never sends a webhook.</p> }
+@foreach (var delivery in history.Deliveries)
+{
+    <div class="revision-row" data-delivery-id="@delivery.Id"><div><strong>@delivery.State · @(destinations.FirstOrDefault(d => d.Id == delivery.DestinationId)?.Name ?? "Destination")</strong><small>Revision @Revisions.First(r => r.Id == delivery.RevisionId).Number · @delivery.Attempts / 4 attempts this cycle · @delivery.Id</small>@if (delivery.State == "Queued") { <small>Next eligible attempt: @delivery.NextAttemptUtc.ToString("dd MMM HH:mm:ss") UTC</small> }@if (delivery.ErrorCode.Length > 0) { <small>@delivery.ErrorCode</small> }</div><a class="text-button" href="@($"/deliveries/{delivery.Id}/payload")">Payload JSON</a>@if (delivery.State == "Failed") { <button class="button secondary" @onclick="() => Retry(delivery.Id)" disabled="@(busy || !destinations.Any(d => d.Id == delivery.DestinationId && d.Enabled))" title="Enable the destination before retrying">Retry delivery</button> }</div>
+    @foreach (var attempt in history.Attempts.Where(a => a.DeliveryId == delivery.Id)) { <div class="activity-row"><div><strong>@attempt.ResultCode</strong><small>@attempt.StartedUtc.ToString("dd MMM HH:mm:ss") UTC · @(attempt.StatusCode is null ? "No HTTP status" : $"HTTP {attempt.StatusCode}")</small></div></div> }
+}
+</section>
+@code {
+    [Parameter] public Guid InvoiceId { get; set; }
+    [Parameter] public EventCallback OnChanged { get; set; }
+    [Parameter] public List<InvoiceRevision> Revisions { get; set; } = [];
+    private List<WebhookDestination> destinations = []; private DeliveryHistory history = new([], []);
+    private Guid destinationId; private int revision; private bool busy, failed; private string? message;
+    private readonly CancellationTokenSource stop = new();
+    protected override async Task OnParametersSetAsync()
+    {
+        try { await Refresh(); }
+        catch (InvoiceException) { destinations = []; history = new([], []); message = "Delivery unavailable. Refresh after signing in again."; failed = false; }
+        catch (Exception) { message = "Delivery could not be loaded. Refresh to try again."; failed = false; }
+        if (destinationId == Guid.Empty) destinationId = destinations.FirstOrDefault(d => d.Enabled)?.Id ?? Guid.Empty;
+        if (revision == 0) revision = Revisions.Where(r => r.State == "Approved").Select(r => r.Number).DefaultIfEmpty().Max();
+    }
+    protected override Task OnAfterRenderAsync(bool first) { if (first) _ = Poll(stop.Token); return Task.CompletedTask; }
+    private async Task Poll(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try { while (await timer.WaitForNextTickAsync(ct)) await InvokeAsync(async () => { if (!busy && history.Deliveries.Any(d => d.State is "Queued" or "Processing")) { try { await Refresh(); StateHasChanged(); } catch (Exception) when (!ct.IsCancellationRequested) { message = "Unable to refresh delivery. Reload to check its status."; failed = true; StateHasChanged(); } } }); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+    }
+    private async Task RefreshView()
+    {
+        try { await Refresh(); }
+        catch (InvoiceException ex) { failed = true; message = ex.Message; }
+        catch (Exception) { failed = true; message = "Unable to refresh delivery. Reload to check its status."; }
+    }
+    private async Task Refresh()
+    {
+        destinations = await Webhooks.DestinationsAsync();
+        var fresh = await Webhooks.HistoryAsync(InvoiceId);
+        string Fingerprint(DeliveryHistory h) => string.Join("|", h.Deliveries.Select(d => $"{d.Id}:{d.State}:{d.LeaseToken}:{d.ErrorCode}"));
+        var changed = Fingerprint(history) != Fingerprint(fresh); history = fresh;
+        if (changed) await OnChanged.InvokeAsync();
+    }
+    private async Task Queue()
+    {
+        busy = true; message = null; failed = false;
+        try { await Webhooks.QueueAsync(InvoiceId, revision, destinationId); await Refresh(); message = "Delivery queued or existing delivery opened. Its payload and idempotency key stay unchanged."; }
+        catch (InvoiceException ex) { failed = true; message = ex.Message; }
+        catch (Exception) { failed = true; message = "Delivery could not be queued. Refresh and try again."; }
+        finally { busy = false; }
+    }
+    private async Task Retry(Guid id)
+    {
+        busy = true; message = null; failed = false;
+        try { await Webhooks.RetryAsync(id); await Refresh(); message = "Retry queued with the original payload and delivery key."; }
+        catch (InvoiceException ex) { failed = true; message = ex.Message; }
+        catch (Exception) { failed = true; message = "Delivery could not be retried. Refresh and try again."; }
+        finally { busy = false; }
+    }
+    public void Dispose() { stop.Cancel(); stop.Dispose(); }
+}

@@ -16,6 +16,7 @@ Built with **.NET 10, Blazor Server, Entity Framework Core, and SQLite**. The wo
 - **Side-by-side review:** source document alongside editable supplier details, dates, line items, tax, discounts, and totals.
 - **Financial validation:** required-field checks, explicit rounding rules, supported-currency validation, and highlighted discrepancies.
 - **Approval and revisions:** locked approved records, stale-edit protection, and reopening as a new draft revision.
+- **Signed webhook delivery:** immutable JSON outbox, HMAC verification, bounded retries, delivery history, and a local n8n/Postgres receiver with durable deduplication.
 - **Traceable exports:** immutable CSV snapshots, spreadsheet-formula protection, and timestamped activity for review and export actions.
 
 The sample workflow runs without external services or API keys. Recognized sample PDFs and images use deterministic extraction based on exact file hashes; other documents open with empty fields for manual entry. All included invoices and suppliers are fictional. Live mode requires explicit server configuration and a per-upload selection; the [extraction guide](docs/IMAGE_AND_LIVE_EXTRACTION.md) documents its boundaries and verification.
@@ -60,7 +61,7 @@ The solution contains one application project organized by feature and one test 
 python3 tools/local_setup.py --start
 ```
 
-Docker Compose starts InvoiceDesk at **http://localhost:5080/invoices**, n8n at **http://localhost:5678**, and a private PostgreSQL service for n8n. Local credentials are generated automatically and data persists in named volumes. [Local development guide](docs/LOCAL_DEVELOPMENT.md).
+Docker Compose starts InvoiceDesk at **http://localhost:5080/invoices**, n8n at **http://localhost:5678**, a private HMAC receiver, and PostgreSQL for n8n. The helper publishes the synthetic receipt workflow automatically. Local credentials are generated automatically and data persists in named volumes. In **Settings**, add `http://receiver:8090/invoices` with key alias `localn8n`, then queue an approved revision from its review page. [Delivery guide](docs/WEBHOOK_DELIVERY.md) · [Local development guide](docs/LOCAL_DEVELOPMENT.md).
 
 ## Getting started
 
@@ -96,7 +97,7 @@ dotnet build --no-restore -c Release
 dotnet test --no-restore -c Release
 ```
 
-Recorded verification includes **98 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, **six image/settings groups**, and **seven account/isolation groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
+Recorded verification includes **144 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, **six image/settings groups**, **seven account/isolation groups**, and **five delivery groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
 
 Tests use real temporary SQLite databases and cover monetary rules, approval rejection, concurrent updates, duplicate intake, immutable exports, CSV escaping, PDF validation, and seed persistence. Queue tests use real SQLite and a fake clock to exercise retries, competing claims, cancellation, and lease recovery. Browser checks exercise the complete review workflow, downloads, stale tabs, filters, pagination, and keyboard navigation.
 
@@ -104,4 +105,4 @@ Tests use real temporary SQLite databases and cover monetary rules, approval rej
 
 ## Scope
 
-The current release is an authenticated local application supporting documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. Webhook delivery and restricted public-demo hosting remain in the [roadmap](docs/ROADMAP.md). Accounts are owner-provisioned; public registration, MFA and email recovery are outside this release.
+The current release is an authenticated local application supporting documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. The local n8n receiver stores synthetic receipts; CRM/accounting actions and restricted public-demo hosting remain outside this release. Delivery is at least once; each receiver must verify signatures and deduplicate stable keys. Accounts are owner-provisioned; public registration, MFA and email recovery are outside this release.

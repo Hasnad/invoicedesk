@@ -1440,7 +1440,7 @@
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           display:none}
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         }
 
-.extraction-history { padding: 24px; margin-top: 24px; }
+.extraction-history, .delivery-panel { padding: 24px; margin-top: 24px; }
 .extraction-note .actions { margin-top: 12px; flex-wrap: wrap; }
 
 .image-view { padding: 16px; min-height: 400px; background: #eef1f7; overflow: auto; }
@@ -1458,3 +1458,9 @@
 .revision-row > div { min-width: 0; }
 .revision-row strong { overflow-wrap: anywhere; }
 .topbar > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.delivery-panel .actions { flex-wrap: wrap; align-items: end; margin: 16px 0; }
+.delivery-panel label { min-width: 0; max-width: 100%; }
+.delivery-panel select { display: block; max-width: 100%; }
+.delivery-panel small, .webhook-settings small { overflow-wrap: anywhere; }
+.webhook-settings form { margin-top: 24px; }

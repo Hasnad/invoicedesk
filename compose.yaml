@@ -8,7 +8,9 @@ services:
     ports:
       - "127.0.0.1:${INVOICEDESK_PORT:-5080}:8080"
     environment:
-      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_ENVIRONMENT: Development
+      InvoiceDesk__Webhooks__AllowComposeReceiver: 'true'
+      InvoiceDesk__Webhooks__SigningKeys__localn8n: ${INVOICEDESK_WEBHOOK_KEY:?Run python3 tools/local_setup.py first}
       InvoiceDesk__DataDirectory: /data
       InvoiceDesk__AllowLocalHttp: 'true'
       InvoiceDesk__Bootstrap__OwnerEmail: ${INVOICEDESK_OWNER_EMAIL:?Run python3 tools/local_setup.py first}
@@ -28,6 +30,29 @@ services:
       interval: 10s
       timeout: 7s
       start_period: 30s
+      retries: 6
+  receiver:
+    image: invoicedesk:local
+    command: ["--receiver"]
+    init: true
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_HTTP_PORTS: '8090'
+      InvoiceDesk__Webhooks__SigningKeys__localn8n: ${INVOICEDESK_WEBHOOK_KEY:?Run python3 tools/local_setup.py first}
+      InvoiceDesk__ReceiverToken: ${INVOICEDESK_RECEIVER_TOKEN:?Run python3 tools/local_setup.py first}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      n8n:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, dotnet, InvoiceDesk.dll, --receiver-healthcheck]
+      interval: 10s
+      timeout: 7s
+      start_period: 15s
       retries: 6
   postgres:
     image: postgres:17.12-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73

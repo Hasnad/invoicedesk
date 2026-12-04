@@ -110,3 +110,43 @@ public class ExtractionAttempt
     public DateTime? EndedUtc { get; set; }
     public string ResultCode { get; set; } = "Processing";
 }
+
+public class WebhookDestination
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid WorkspaceId { get; set; }
+    public string Name { get; set; } = "";
+    public string Url { get; set; } = "";
+    public string KeyName { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public string Version { get; set; } = Guid.NewGuid().ToString("N");
+}
+public class ExportDelivery
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid InvoiceId { get; set; }
+    public Guid RevisionId { get; set; }
+    public Guid DestinationId { get; set; }
+    public string DestinationUrl { get; set; } = "";
+    public string KeyName { get; set; } = "";
+    public string PayloadJson { get; set; } = "";
+    public string PayloadHash { get; set; } = "";
+    public string State { get; set; } = "Queued";
+    public int Attempts { get; set; }
+    public DateTime CreatedUtc { get; set; }
+    public DateTime NextAttemptUtc { get; set; }
+    public DateTime? DeliveredUtc { get; set; }
+    public string LeaseToken { get; set; } = "";
+    public DateTime? LeaseExpiresUtc { get; set; }
+    public string ErrorCode { get; set; } = "";
+}
+public class DeliveryAttempt
+{
+    public long Id { get; set; }
+    public Guid DeliveryId { get; set; }
+    public string LeaseToken { get; set; } = "";
+    public DateTime StartedUtc { get; set; }
+    public DateTime? EndedUtc { get; set; }
+    public string ResultCode { get; set; } = "Processing";
+    public int? StatusCode { get; set; }
+}
