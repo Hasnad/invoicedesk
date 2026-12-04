@@ -14,6 +14,8 @@ Built with **.NET 10, Blazor Server, Entity Framework Core, and SQLite**. The wo
 - **Optional live extraction:** opt-in OpenAI structured candidates, server-side credentials, strict response checks, and visible provenance.
 - **Invoice workspace:** supplier and invoice search, state and currency filters, date sorting, pagination, and dashboard summaries.
 - **Side-by-side review:** source document alongside editable supplier details, dates, line items, tax, discounts, and totals.
+- **Purchase-order matching:** owner-managed order terms, explicit line mapping, quantity/price tolerances, and cumulative approval reservations.
+- **Business duplicate review:** normalized supplier/invoice identities across different files, with explicit exception reasons and immutable approval evidence.
 - **Financial validation:** required-field checks, explicit rounding rules, supported-currency validation, and highlighted discrepancies.
 - **Approval and revisions:** locked approved records, stale-edit protection, and reopening as a new draft revision.
 - **Signed webhook delivery:** immutable JSON outbox, HMAC verification, bounded retries, delivery history, and a local n8n/Postgres receiver with durable deduplication.
@@ -88,7 +90,7 @@ Local data is stored in `src/InvoiceDesk/App_Data/`, outside the web root and ex
 2. Correct the total from **EUR 65.00** to **EUR 60.00**, save, and approve.
 3. Download the CSV and inspect the recorded activity. Reopening creates a new revision without changing the approved export.
 
-The other samples cover valid invoices, a missing supplier, duplicate uploads, and manual entry for an unrecognized PDF.
+The other samples cover valid invoices, a missing supplier, duplicate uploads, and manual entry for an unrecognized PDF. For purchasing review, open **Northstar Studio**, select **PO-NS-2026-104**, map its two items, and run business checks. Uploading the alternate PNG demonstrates a business duplicate with different file bytes. [Matching workflow and screenshots](docs/PURCHASE_ORDER_MATCHING.md).
 
 ## Tests and verification
 
@@ -97,12 +99,12 @@ dotnet build --no-restore -c Release
 dotnet test --no-restore -c Release
 ```
 
-Recorded verification includes **144 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, **six image/settings groups**, **seven account/isolation groups**, and **five delivery groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
+Recorded verification includes **169 passing automated tests**, **15 browser workflow groups**, **four queue/restart groups**, **six image/settings groups**, **seven account/isolation groups**, **five delivery groups**, and **eight purchasing groups**. Browser checks cover desktop **1440×900** and mobile **390×844** layouts.
 
 Tests use real temporary SQLite databases and cover monetary rules, approval rejection, concurrent updates, duplicate intake, immutable exports, CSV escaping, PDF validation, and seed persistence. Queue tests use real SQLite and a fake clock to exercise retries, competing claims, cancellation, and lease recovery. Browser checks exercise the complete review workflow, downloads, stale tabs, filters, pagination, and keyboard navigation.
 
-[Accounts and workspace isolation](docs/ACCOUNTS_AND_WORKSPACES.md) · [Image and live extraction](docs/IMAGE_AND_LIVE_EXTRACTION.md) · [Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
+[Purchase-order matching and business duplicates](docs/PURCHASE_ORDER_MATCHING.md) · [Accounts and workspace isolation](docs/ACCOUNTS_AND_WORKSPACES.md) · [Image and live extraction](docs/IMAGE_AND_LIVE_EXTRACTION.md) · [Extraction and recovery](docs/EXTRACTION_JOBS.md) · [Original demo verification](docs/VERIFICATION.md) · [Browser results](docs/ui-results.json) · [Test suite](tests/InvoiceDesk.Tests/BehaviorTests.cs)
 
 ## Scope
 
-The current release is an authenticated local application supporting documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. The local n8n receiver stores synthetic receipts; CRM/accounting actions and restricted public-demo hosting remain outside this release. Delivery is at least once; each receiver must verify signatures and deduplicate stable keys. Accounts are owner-provisioned; public registration, MFA and email recovery are outside this release.
+The current release is an authenticated local application supporting documents up to 10 MiB: unencrypted PDFs of 1–10 pages and single-frame PNG/JPEG images up to 20 megapixels. Live-provider behavior is tested with fake HTTP responses; paid extraction quality and account/model compatibility remain unverified. The local n8n receiver stores synthetic receipts; CRM/accounting actions and restricted public-demo hosting remain outside this release. Delivery is at least once; each receiver must verify signatures and deduplicate stable keys. Matching is two-way review rather than a payment or goods-receipt ledger; justified business exceptions can be approved, while arithmetic errors remain blocked. Accounts are owner-provisioned; public registration, MFA and email recovery are outside this release.

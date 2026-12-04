@@ -10,6 +10,7 @@
         <nav id="workspace-nav" class="@(menuOpen ? "menu-open" : "")" aria-label="Main navigation">
             <NavLink @onclick="() => menuOpen = false" href="/" Match="NavLinkMatch.All"><span aria-hidden="true">◫</span> Overview</NavLink>
             <NavLink @onclick="() => menuOpen = false" href="invoices"><span aria-hidden="true">▤</span> Invoices</NavLink>
+            <NavLink @onclick="() => menuOpen = false" href="purchase-orders"><span aria-hidden="true">≡</span> Purchase orders</NavLink>
             <NavLink @onclick="() => menuOpen = false" href="activity"><span aria-hidden="true">◷</span> Activity</NavLink>
             <AuthorizeView Roles="Owner"><Authorized><NavLink @onclick="() => menuOpen = false" href="settings"><span aria-hidden="true">⚙</span> Settings</NavLink><NavLink @onclick="() => menuOpen = false" href="members"><span aria-hidden="true">♧</span> Members</NavLink></Authorized></AuthorizeView>
             <a href="/account/password" data-enhance-nav="false">Change password</a>

@@ -1,0 +1,11 @@
+{
+  "number": "PO-NS-2026-104",
+  "supplierName": "Northstar Studio",
+  "currency": "USD",
+  "quantityTolerance": 0,
+  "priceTolerance": 0.01,
+  "lines": [
+    { "itemCode": "CONSULT", "description": "Design consultation", "quantity": 2, "unitPrice": 125 },
+    { "itemCode": "ASSETS", "description": "Asset preparation", "quantity": 1, "unitPrice": 50 }
+  ]
+}

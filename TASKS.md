@@ -40,6 +40,14 @@ M1 is delivered. Further authorized work follows the issue-linked sequence in [d
 - [x] Add connection settings, delivery history, and manual retry UI.
 - [x] Provide a local mock receiver or test receiver; do not require a real CRM or n8n account for validation.
 
+## Purchasing review — issue #8
+
+- [x] Add workspace-scoped immutable purchase orders, owner status controls, explicit line mappings and decimal tolerances.
+- [x] Compare current quantities with other invoices' latest approved reservations; display currency, supplier, missing/unmatched item and price exceptions.
+- [x] Flag supplier/invoice-number business duplicates across different file hashes using documented normalization.
+- [x] Require current warning acknowledgement and an explicit reason; freeze approval evidence without changing invoice arithmetic or earlier exports.
+- [x] Verify boundaries, concurrent approvals, currency isolation, duplicate history, roles, migration, restart and responsive UI.
+
 ## M4 — Portfolio release preparation
 
 - [ ] Implement a server-enforced public demo mode with fixture-only intake, per-session isolation, no live AI, no custom webhooks, and bounded reset/retention.
@@ -89,3 +97,8 @@ Issue #6 adds ASP.NET Core Identity, owner/operator roles, workspace-bound recor
 ### 2026-12-04 — Signed outbox and local n8n delivery
 
 Issue #7 adds owner-managed immutable destinations, approved-revision JSON snapshots, HMAC envelopes, unique outbox rows, conditional leases, bounded retries, manual recovery, authenticated payload downloads and delivery/attempt activity. The private development receiver verifies signatures and schema before forwarding to the fixed local n8n workflow; a parameterized Postgres upsert durably deduplicates stable IDs and rejects conflicting hashes. All 144 tests passed; Release build had zero warnings/errors; no migration drift; eight fixture hashes verified. All 37 browser groups passed (15 invoice, six image, four queue/restart, seven account/isolation, five delivery), including the real stopped-receiver recovery and open revoked-operator circuit. Actual n8n/Postgres acknowledgement, signature rejection, duplicate/conflict handling, image codecs, non-root execution and named-volume persistence passed. [Protocol, screens, commands, evidence and limitations](docs/WEBHOOK_DELIVERY.md). M3 implementation is complete; external receiver compatibility and public deployment remain unverified. Next: issue #8, purchase-order matching and business duplicates.
+
+
+### 2026-12-04 — Purchase-order matching and business duplicates
+
+Issue #8 adds workspace purchase orders with immutable terms/items, owner status history, manual invoice item mapping, absolute quantity/price tolerances and cumulative latest-approval reservations. Normalized supplier/invoice identities flag potentially duplicate bills across different source hashes; financial amounts remain untouched. Business warnings require fresh assessment fingerprints and a 10–500 character reason. Approval commits the immutable review report, financial revision, CSV and activity together. Locked restore, zero-warning Release build, all 169 tests, migration drift and eight document hashes passed. All 45 browser groups passed, including eight purchasing groups and all prior invoice/image/extraction/account/delivery groups. The old-schema upgrade and all three real existing outbox hashes were preserved. [Behavior, screenshots, run commands, evidence and limitations](docs/PURCHASE_ORDER_MATCHING.md). Matching is two-way review; quantity reservations are not a payment ledger. Next: issue #9, restricted public-demo mode and release checks.

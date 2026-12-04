@@ -7,6 +7,10 @@ namespace InvoiceDesk.Data;
 
 public class InvoiceDb(DbContextOptions<InvoiceDb> options) : IdentityDbContext<AppUser>(options)
 {
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<PurchaseOrderEvent> PurchaseOrderEvents => Set<PurchaseOrderEvent>();
+    public DbSet<BusinessReviewSnapshot> BusinessReviews => Set<BusinessReviewSnapshot>();
     public DbSet<WebhookDestination> Destinations => Set<WebhookDestination>();
     public DbSet<ExportDelivery> Deliveries => Set<ExportDelivery>();
     public DbSet<DeliveryAttempt> DeliveryAttempts => Set<DeliveryAttempt>();
@@ -48,6 +52,19 @@ public class InvoiceDb(DbContextOptions<InvoiceDb> options) : IdentityDbContext<
         b.Entity<ExtractionAttempt>().HasIndex(x => new { x.JobId, x.LeaseToken }).IsUnique();
         var cents = new ValueConverter<decimal, long>(v => Money.ToInteger(v, 100), v => v / 100m);
         var units = new ValueConverter<decimal, long>(v => Money.ToInteger(v, 10000), v => v / 10000m);
+        b.Entity<PurchaseOrder>().HasOne<Workspace>().WithMany().HasForeignKey(p => p.WorkspaceId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<PurchaseOrder>().HasIndex(p => new { p.WorkspaceId, p.NumberKey }).IsUnique();
+        b.Entity<PurchaseOrder>().Property(p => p.Version).IsConcurrencyToken();
+        b.Entity<PurchaseOrder>().Property(p => p.QuantityTolerance).HasConversion(units).HasColumnType("INTEGER");
+        b.Entity<PurchaseOrder>().Property(p => p.PriceTolerance).HasConversion(units).HasColumnType("INTEGER");
+        b.Entity<PurchaseOrder>().HasMany(p => p.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<PurchaseOrderLine>().Property(l => l.Quantity).HasConversion(units).HasColumnType("INTEGER");
+        b.Entity<PurchaseOrderLine>().Property(l => l.UnitPrice).HasConversion(units).HasColumnType("INTEGER");
+        b.Entity<PurchaseOrderEvent>().HasOne<PurchaseOrder>().WithMany().HasForeignKey(e => e.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<InvoiceRevision>().HasOne<PurchaseOrder>().WithMany().HasForeignKey(r => r.PurchaseOrderId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<InvoiceLine>().HasOne<PurchaseOrderLine>().WithMany().HasForeignKey(l => l.PurchaseOrderLineId).OnDelete(DeleteBehavior.Restrict);
+        b.Entity<BusinessReviewSnapshot>().HasKey(s => s.RevisionId);
+        b.Entity<BusinessReviewSnapshot>().HasOne<InvoiceRevision>().WithOne().HasForeignKey<BusinessReviewSnapshot>(s => s.RevisionId).OnDelete(DeleteBehavior.Restrict);
         b.Entity<Invoice>().HasIndex(x => new { x.WorkspaceId, x.FileHash }).IsUnique();
         b.Entity<Invoice>().Property(x => x.Version).IsConcurrencyToken();
         b.Entity<Invoice>().HasMany(x => x.Revisions).WithOne().HasForeignKey(x => x.InvoiceId);

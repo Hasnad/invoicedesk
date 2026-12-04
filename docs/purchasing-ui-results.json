@@ -1,0 +1,13 @@
+{
+  "checks": [
+    "Owner sees the seeded order and creates immutable terms; invalid precision is rejected and item controls work",
+    "Explicit line mappings survive draft save and a matching invoice approves with an authenticated frozen report",
+    "Overbilling and unbilled items are visible; approval requires a reason and preserves the explicitly corrected arithmetic",
+    "Different PDF/image bytes with normalized supplier and invoice identity raise a duplicate warning and require explicit review",
+    "Reopening and saving a new draft preserve the prior approved business-review bytes",
+    "Owner status changes are audited and affect current checks without rewriting approved evidence",
+    "Purchase-order and review layouts fit 390px; match controls support keyboard focus",
+    "Operators can inspect workspace order terms and approved evidence without owner creation/status controls"
+  ],
+  "pageErrors": []
+}

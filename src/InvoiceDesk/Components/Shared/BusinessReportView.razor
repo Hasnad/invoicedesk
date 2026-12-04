@@ -1,0 +1,16 @@
+@if (Report is not null)
+{
+    <div class="business-report" data-testid="business-report">
+        @if (Report.Warnings.Count == 0) { <div class="notice success-note">Business checks passed. @(Report.OrderId is null ? "No purchase order selected." : "Mapped quantities and prices are within the order tolerances.")</div> }
+        else { <div class="notice warning"><strong>@Report.Warnings.Count business warning(s)</strong><ul>@foreach (var warning in Report.Warnings) { <li><strong>@warning.Code</strong> · @warning.Message</li> }</ul><p>Approval requires an explicit exception reason. Arithmetic checks must still pass.</p></div> }
+        @if (Report.OrderId is not null)
+        {
+            <p><strong>@Report.OrderNumber</strong> · Quantity tolerance @Report.QuantityTolerance.ToString("0.####") units per order item · Price tolerance @Report.PriceTolerance.ToString("0.####") per unit in order currency</p>
+            <p class="field-help">Other invoices contribute their latest approved revision. Reopening retains its quantity reservation until a replacement is approved.</p>
+            <div class="table-scroll"><table class="matching-table"><thead><tr><th>Invoice line / item</th><th>Quantity review</th><th>Unit price review</th></tr></thead><tbody>@foreach (var item in Report.Items) { <tr><td><strong>Line @item.InvoiceLine · @item.ItemCode</strong><small>@item.Description</small></td><td>@item.PreviouslyApproved.ToString("0.####") previously approved + @item.ThisInvoiceQuantity.ToString("0.####") this invoice<br /><small>@item.OrderedQuantity.ToString("0.####") ordered · @item.QuantityLimit.ToString("0.####") allowed including tolerance</small></td><td>@item.InvoiceUnitPrice?.ToString("0.####") @item.InvoiceCurrency invoiced<br /><small>@item.OrderUnitPrice.ToString("0.####") @item.OrderCurrency ordered</small></td></tr> }</tbody></table></div>
+            @if (Report.UnbilledItems.Count > 0) { <details><summary>Missing from this invoice: @Report.UnbilledItems.Count order item(s)</summary><p>Partial invoices are allowed. Unbilled items are informational.</p><ul>@foreach (var item in Report.UnbilledItems) { <li>@item</li> }</ul></details> }
+        }
+        @foreach (var duplicate in Report.Duplicates) { <div class="revision-row"><div><strong>@duplicate.Supplier · @duplicate.Number</strong><small>@duplicate.State revision @duplicate.Revision · @duplicate.Currency @duplicate.Total?.ToString("N2") · different document bytes</small></div><a href="/invoices/@duplicate.InvoiceId" target="_blank" rel="noopener" class="text-button">Inspect potential duplicate ↗</a></div> }
+    </div>
+}
+@code { [Parameter] public BusinessReport? Report { get; set; } }

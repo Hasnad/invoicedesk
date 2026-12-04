@@ -1,5 +1,6 @@
 using System.Text;
 using InvoiceDesk.Features.Delivery;
+using InvoiceDesk.Features.Purchasing;
 using System.Threading.RateLimiting;
 using InvoiceDesk.Features.Accounts;
 using Microsoft.AspNetCore.Authentication;
@@ -82,7 +83,7 @@ builder.Services.ConfigureApplicationCookie(o =>
     };
     o.Events.OnRedirectToLogin = context =>
     {
-        if (context.Request.Path.StartsWithSegments("/documents") || context.Request.Path.StartsWithSegments("/deliveries") || context.Request.Path.StartsWithSegments("/exports") || context.Request.Path.StartsWithSegments("/samples") || HttpMethods.IsPost(context.Request.Method))
+        if (context.Request.Path.StartsWithSegments("/documents") || context.Request.Path.StartsWithSegments("/business-reviews") || context.Request.Path.StartsWithSegments("/deliveries") || context.Request.Path.StartsWithSegments("/exports") || context.Request.Path.StartsWithSegments("/samples") || HttpMethods.IsPost(context.Request.Method))
             context.Response.StatusCode = 401;
         else context.Response.Redirect(context.RedirectUri);
         return Task.CompletedTask;
@@ -124,6 +125,8 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ExtractionRetryPolicy>();
 builder.Services.AddSingleton<ExtractionQueue>();
 builder.Services.AddHostedService<ExtractionWorker>();
+builder.Services.AddScoped<PurchaseOrderService>();
+builder.Services.AddScoped<BusinessReviewService>();
 builder.Services.AddScoped<InvoiceService>();
 builder.Services.AddScoped<DemoSeeder>();
 var app = builder.Build();
@@ -167,6 +170,14 @@ app.MapGet("/samples/{filename}", async (string filename, DemoExtractor extracto
 {
     if (!(await extractor.FixturesAsync(ct)).Any(x => x.File == filename)) return Results.NotFound();
     return Results.File(Path.Combine(paths.Samples, filename), filename.EndsWith(".png") ? "image/png" : filename.EndsWith(".jpg") ? "image/jpeg" : "application/pdf", filename);
+});
+app.MapGet("/business-reviews/{id:guid}/{revision:int}", async (Guid id, int revision, BusinessReviewService service, CancellationToken ct) =>
+{
+    var snapshot = await service.SnapshotAsync(id, revision, ct); if (snapshot is null) return Results.NotFound();
+    var json = System.Text.Json.JsonSerializer.Serialize(new { invoiceId = id, revision, reviewedBy = snapshot.ReviewedBy,
+        reviewedUtc = DateTime.SpecifyKind(snapshot.ReviewedUtc, DateTimeKind.Utc), exceptionReason = snapshot.ExceptionReason,
+        report = System.Text.Json.JsonSerializer.Deserialize<BusinessReport>(snapshot.ReportJson, BusinessReview.Json) }, BusinessReview.Json);
+    return Results.File(Encoding.UTF8.GetBytes(json), "application/json", $"business-review-{id:D}-r{revision}.json");
 });
 app.MapGet("/deliveries/{id:guid}/payload", async (Guid id, WebhookService service, HttpContext ctx, CancellationToken ct) =>
 {

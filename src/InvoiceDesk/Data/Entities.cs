@@ -35,6 +35,7 @@ public class Invoice
 
 public class InvoiceRevision
 {
+    public Guid? PurchaseOrderId { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid InvoiceId { get; set; }
     public int Number { get; set; } = 1;
@@ -55,6 +56,7 @@ public class InvoiceRevision
 
 public class InvoiceLine
 {
+    public Guid? PurchaseOrderLineId { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid RevisionId { get; set; }
     public int Position { get; set; }
@@ -149,4 +151,47 @@ public class DeliveryAttempt
     public DateTime? EndedUtc { get; set; }
     public string ResultCode { get; set; } = "Processing";
     public int? StatusCode { get; set; }
+}
+
+public class PurchaseOrder
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid WorkspaceId { get; set; }
+    public string Number { get; set; } = "";
+    public string NumberKey { get; set; } = "";
+    public string SupplierName { get; set; } = "";
+    public string Currency { get; set; } = "";
+    public decimal QuantityTolerance { get; set; }
+    public decimal PriceTolerance { get; set; }
+    public bool Closed { get; set; }
+    public string Version { get; set; } = Guid.NewGuid().ToString("N");
+    public string CreatedBy { get; set; } = "";
+    public DateTime CreatedUtc { get; set; }
+    public List<PurchaseOrderLine> Lines { get; set; } = [];
+}
+public class PurchaseOrderLine
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PurchaseOrderId { get; set; }
+    public int Position { get; set; }
+    public string ItemCode { get; set; } = "";
+    public string Description { get; set; } = "";
+    public decimal Quantity { get; set; }
+    public decimal UnitPrice { get; set; }
+}
+public class PurchaseOrderEvent
+{
+    public long Id { get; set; }
+    public Guid PurchaseOrderId { get; set; }
+    public string Actor { get; set; } = "";
+    public string Action { get; set; } = "";
+    public DateTime OccurredUtc { get; set; }
+}
+public class BusinessReviewSnapshot
+{
+    public Guid RevisionId { get; set; }
+    public string ReportJson { get; set; } = "";
+    public string ExceptionReason { get; set; } = "";
+    public string ReviewedBy { get; set; } = "";
+    public DateTime ReviewedUtc { get; set; }
 }

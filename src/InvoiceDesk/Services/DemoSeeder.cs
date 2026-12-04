@@ -1,4 +1,6 @@
 using InvoiceDesk.Data;
+using InvoiceDesk.Features.Purchasing;
+using System.Text.Json;
 using InvoiceDesk.Features.Accounts;
 using InvoiceDesk.Features.Extraction;
 using InvoiceDesk.Features.Invoices;
@@ -23,6 +25,16 @@ public class DemoSeeder(IDbContextFactory<InvoiceDb> factory, DemoExtractor extr
             {
                 var detail = (await service.GetAsync(result.Id, ct))!;
                 await service.SaveAsync(result.Id, Draft.From(detail.Revision), detail.Invoice.Version, true, ct);
+            }
+        }
+        var orderInput = JsonSerializer.Deserialize<OrderInput>(await File.ReadAllTextAsync(Path.Combine(paths.Samples, "purchase-orders", "northstar.json"), ct), BusinessReview.Json)!;
+        await using var orderDb = await factory.CreateDbContextAsync(ct);
+        if (!await orderDb.PurchaseOrders.AnyAsync(p => p.WorkspaceId == workspaceId && p.NumberKey == BusinessIdentity.Normalize(orderInput.Number), ct))
+        {
+            try { await new PurchaseOrderService(factory, new SeedAccess(workspaceId), clock).CreateAsync(orderInput, ct); }
+            catch (InvoiceException)
+            {
+                if (!await orderDb.PurchaseOrders.AnyAsync(p => p.WorkspaceId == workspaceId && p.NumberKey == BusinessIdentity.Normalize(orderInput.Number), ct)) throw;
             }
         }
     }

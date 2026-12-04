@@ -1,0 +1,52 @@
+@page "/purchase-orders"
+@inject PurchaseOrderService Orders
+@inject IWorkspaceAccess Access
+<PageTitle>Purchase orders · InvoiceDesk</PageTitle>
+<div class="page-heading"><div><div class="eyebrow">PURCHASING</div><h1>Purchase orders</h1><p>Immutable order terms for two-way invoice matching. Quantities and unit prices stay in their original currency.</p></div><button class="button secondary" @onclick="Refresh">Refresh orders</button></div>
+@if (notice is not null) { <div class="notice @(error ? "error" : "info")" role="@(error ? "alert" : "status")">@notice</div> }
+@if (orders.Count == 0) { <section class="panel settings-panel"><h2>No purchase orders</h2><p>@(owner ? "Create an order below, then select it while reviewing an invoice." : "Ask the workspace owner to create a purchase order. You can map items and review exceptions on invoices.")</p></section> }
+@foreach (var order in orders)
+{
+    <section class="panel settings-panel purchase-order" data-order-id="@order.Id"><div class="section-head"><div><h2>@order.Number <span class="badge @(order.Closed ? "neutral" : "success")">@(order.Closed ? "Closed" : "Open")</span></h2><p>@order.SupplierName · @order.Currency</p></div>@if (owner) { <button class="button secondary" disabled="@busy" @onclick="() => Toggle(order)">@(order.Closed ? "Reopen order" : "Close order")</button> }</div>
+        <p>Quantity tolerance: @order.QuantityTolerance.ToString("0.####") units per item · Unit-price tolerance: @order.PriceTolerance.ToString("0.####") @order.Currency</p>
+        <div class="table-scroll"><table><thead><tr><th>Item</th><th>Description</th><th>Ordered quantity</th><th>Unit price</th></tr></thead><tbody>@foreach (var line in order.Lines.OrderBy(l => l.Position)) { <tr><td>@line.ItemCode</td><td>@line.Description</td><td>@line.Quantity.ToString("0.####")</td><td>@line.UnitPrice.ToString("0.####") @order.Currency</td></tr> }</tbody></table></div>
+        <details><summary>Order activity</summary>@foreach (var entry in history.Where(e => e.PurchaseOrderId == order.Id)) { <p>@entry.OccurredUtc.ToString("dd MMM yyyy HH:mm:ss") UTC · @entry.Actor · @entry.Action</p> }</details>
+    </section>
+}
+@if (owner)
+{
+    <section class="panel settings-panel"><h2>Create purchase order</h2><p>Order terms cannot be edited after creation. Close an incorrect order and create a replacement with a different number. Tolerances are absolute values, not percentages.</p>
+        <EditForm Model="input" OnSubmit="Create" FormName="create-purchase-order"><fieldset disabled="@busy">
+        <div class="two-col"><div class="form-field"><label for="po-number">Order number</label><InputText id="po-number" @bind-Value="input.Number" maxlength="80" /></div><div class="form-field"><label for="po-supplier">Supplier</label><InputText id="po-supplier" @bind-Value="input.SupplierName" maxlength="200" /></div><div class="form-field"><label for="po-currency">Currency</label><InputSelect id="po-currency" @bind-Value="input.Currency">@foreach (var currencyCode in Money.Currencies) { <option value="@currencyCode">@currencyCode</option> }</InputSelect></div><div class="form-field"><label for="po-quantity-tolerance">Quantity tolerance (units per item)</label><InputNumber id="po-quantity-tolerance" @bind-Value="input.QuantityTolerance" step="0.0001" /></div><div class="form-field"><label for="po-price-tolerance">Unit-price tolerance (order currency)</label><InputNumber id="po-price-tolerance" @bind-Value="input.PriceTolerance" step="0.0001" /></div></div>
+        @for (var index = 0; index < input.Lines.Count; index++)
+        {
+            var i = index; var line = input.Lines[i];
+            <div class="line-item" @key="line"><div class="line-item-head"><strong>ITEM @(i + 1)</strong><button class="icon-button" type="button" aria-label="Remove order item @(i + 1)" @onclick="() => input.Lines.RemoveAt(i)" disabled="@(input.Lines.Count == 1)">×</button></div><div class="two-col"><div class="form-field"><label for="@($"po-code-{i}")">Item code</label><InputText id="@($"po-code-{i}")" @bind-Value="line.ItemCode" maxlength="40" /></div><div class="form-field"><label for="@($"po-description-{i}")">Description</label><InputText id="@($"po-description-{i}")" @bind-Value="line.Description" maxlength="500" /></div><div class="form-field"><label for="@($"po-quantity-{i}")">Quantity</label><InputNumber id="@($"po-quantity-{i}")" @bind-Value="line.Quantity" step="0.0001" /></div><div class="form-field"><label for="@($"po-price-{i}")">Unit price</label><InputNumber id="@($"po-price-{i}")" @bind-Value="line.UnitPrice" step="0.0001" /></div></div></div>
+        }
+        <div class="actions"><button class="button secondary" type="button" disabled="@(input.Lines.Count >= 100)" @onclick="() => input.Lines.Add(new())">Add order item</button><button class="button primary" type="submit">Create order</button></div><ValidationSummary />
+        </fieldset></EditForm>
+    </section>
+}
+@code {
+    private OrderInput input = new(); private List<PurchaseOrder> orders = []; private List<PurchaseOrderEvent> history = [];
+    private bool owner, busy, error; private string? notice;
+    protected override async Task OnInitializedAsync() { owner = (await Access.RequireAsync()).IsOwner; await Load(); }
+    private async Task Load() { orders = await Orders.ListAsync(); history = []; foreach (var order in orders) history.AddRange(await Orders.HistoryAsync(order.Id)); }
+    private async Task Refresh() { try { await Load(); notice = "Purchase orders refreshed."; error = false; } catch (InvoiceException ex) { notice = ex.Message; error = true; } }
+    private async Task Create(EditContext context)
+    {
+        busy = true; error = false; notice = null;
+        try { if (context.GetValidationMessages().Any()) throw new InvoiceException("Correct invalid numbers before creating the order."); await Orders.CreateAsync(input); input = new(); await Load(); notice = "Purchase order created. Select it from an invoice review to map its items."; }
+        catch (InvoiceException ex) { notice = ex.Message; error = true; }
+        catch (Exception) { notice = "Order could not be created. Check the fields and refresh before trying again."; error = true; }
+        finally { busy = false; }
+    }
+    private async Task Toggle(PurchaseOrder order)
+    {
+        busy = true; error = false; notice = null;
+        try { await Orders.ToggleAsync(order.Id, order.Version); await Load(); notice = "Order status updated. Closed orders require an explicit review exception."; }
+        catch (InvoiceException ex) { notice = ex.Message; error = true; }
+        catch (Exception) { notice = "Order status could not be updated. Refresh and try again."; error = true; }
+        finally { busy = false; }
+    }
+}
