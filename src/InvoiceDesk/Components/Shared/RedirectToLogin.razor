@@ -1,5 +1,6 @@
 @inject NavigationManager Nav
-<p>Your session is unavailable. <a href="/account/login">Sign in again</a>.</p>
+@inject DemoOptions Demo
+<p>Your session is unavailable. <a href="@(Demo.Enabled ? "/demo" : "/account/login")">@(Demo.Enabled ? "Start a new demo visit" : "Sign in again")</a>.</p>
 @code {
-    protected override void OnAfterRender(bool firstRender) { if (firstRender) Nav.NavigateTo("/account/login", forceLoad: true); }
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) Nav.NavigateTo(Demo.Enabled ? "/demo" : "/account/login", forceLoad: true); }
 }

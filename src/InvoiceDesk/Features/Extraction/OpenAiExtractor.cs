@@ -1,4 +1,5 @@
 using System.Net;
+using InvoiceDesk.Features.PublicDemo;
 using System.Security.Cryptography;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -31,7 +32,7 @@ public sealed class ExtractionRouter(DemoExtractor demo, OpenAiExtractor live) :
     };
 }
 
-public sealed class OpenAiExtractor(HttpClient client, ExtractionOptions options) : IInvoiceExtractor
+public sealed class OpenAiExtractor(HttpClient client, ExtractionOptions options, DemoOptions? demo = null) : IInvoiceExtractor
 {
     public const int MaxResponseBytes = 256 * 1024;
     public static readonly Uri Endpoint = new("https://api.openai.com/v1/responses");
@@ -44,6 +45,7 @@ public sealed class OpenAiExtractor(HttpClient client, ExtractionOptions options
 
     public async Task<ExtractionResult> ExtractAsync(ExtractionInput input, CancellationToken ct = default)
     {
+        if (demo?.Enabled == true) throw new ExtractionFailure(ExtractionError.MissingCredentials, false);
         if (!options.Ready) throw new ExtractionFailure(ExtractionError.MissingCredentials, false);
         if (input.ProviderKind != "OpenAI" || !Regex.IsMatch(input.Model, "\\A[a-zA-Z0-9][a-zA-Z0-9._:-]{0,99}\\z"))
             throw new ExtractionFailure(ExtractionError.InvalidOutput, false);

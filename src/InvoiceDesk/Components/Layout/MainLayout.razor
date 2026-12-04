@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @inject IWorkspaceAccess Access
+@inject DemoOptions Demo
 @inject InvoiceDesk.Features.Extraction.ExtractionOptions Extraction
 <a class="skip-link" href="#main-content">Skip to content</a>
 <div class="workspace">
@@ -13,14 +14,22 @@
             <NavLink @onclick="() => menuOpen = false" href="purchase-orders"><span aria-hidden="true">≡</span> Purchase orders</NavLink>
             <NavLink @onclick="() => menuOpen = false" href="activity"><span aria-hidden="true">◷</span> Activity</NavLink>
             <AuthorizeView Roles="Owner"><Authorized><NavLink @onclick="() => menuOpen = false" href="settings"><span aria-hidden="true">⚙</span> Settings</NavLink><NavLink @onclick="() => menuOpen = false" href="members"><span aria-hidden="true">♧</span> Members</NavLink></Authorized></AuthorizeView>
-            <a href="/account/password" data-enhance-nav="false">Change password</a>
-            <form method="post" action="/account/logout" data-enhance="false"><AntiforgeryToken /><button class="text-button" type="submit">Sign out</button></form>
+            @if (Demo.Enabled)
+            {
+                <form method="post" action="/demo/reset" data-enhance="false"><AntiforgeryToken /><button class="text-button" type="submit">Reset demo workspace</button></form>
+                <form method="post" action="/demo/leave" data-enhance="false"><AntiforgeryToken /><button class="text-button" type="submit">End demo visit</button></form>
+            }
+            else
+            {
+                <a href="/account/password" data-enhance-nav="false">Change password</a>
+                <form method="post" action="/account/logout" data-enhance="false"><AntiforgeryToken /><button class="text-button" type="submit">Sign out</button></form>
+            }
         </nav>
-        <div class="sidebar-bottom"><span class="demo-pill"><i></i> @(Extraction.Ready ? "Local workspace" : "Demo mode")</span><p>@user?.WorkspaceName<br />Invoice review workspace</p><div class="operator"><span>LO</span><div><strong>@user?.Name</strong><small>@(user?.IsOwner == true ? "Workspace owner" : "Workspace operator")</small></div></div></div>
+        <div class="sidebar-bottom"><span class="demo-pill"><i></i> @(Demo.Enabled ? "Public demo" : Extraction.Ready ? "Local workspace" : "Demo mode")</span><p>@user?.WorkspaceName<br />Invoice review workspace</p><div class="operator"><span>LO</span><div><strong>@user?.Name</strong><small>@(user?.IsOwner == true ? "Workspace owner" : "Workspace operator")</small></div></div></div>
     </aside>
     <div class="main-column">
-        <div class="topbar"><span>@user?.WorkspaceName <span class="slash">/</span> Invoice operations</span><span class="topbar-note">@(Extraction.Ready ? "Demo default · Live extraction opt-in" : "No API keys needed · Fixture-based extraction")</span><span class="mobile-demo demo-pill">@(Extraction.Ready ? "Local workspace" : "Demo mode")</span></div>
-        <main id="main-content">@Body</main>
+        <div class="topbar"><span>@user?.WorkspaceName <span class="slash">/</span> Invoice operations</span><span class="topbar-note">@(Extraction.Ready ? "Demo default · Live extraction opt-in" : "No API keys needed · Fixture-based extraction")</span><span class="mobile-demo demo-pill">@(Demo.Enabled ? "Public demo" : Extraction.Ready ? "Local workspace" : "Demo mode")</span></div>
+        <main id="main-content">@if (Demo.Enabled) { <div class="notice info public-demo-banner" role="status"><div><strong>Private public-demo workspace</strong><p>Synthetic samples only · expires @user?.DemoExpiresUtc?.ToString("HH:mm") UTC · live AI, file uploads and webhooks disabled</p><small>Temporary fictional data. Up to 8 documents, 20 lines, 6 revisions and 120 changes; 3 resets per visit.</small></div></div> }@Body</main>
         <footer class="app-footer"><span>InvoiceDesk · Local demo</span><span>Human review. Traceable decisions.</span></footer>
     </div>
 </div>

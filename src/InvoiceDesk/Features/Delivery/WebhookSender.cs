@@ -1,4 +1,5 @@
 using System.Globalization;
+using InvoiceDesk.Features.PublicDemo;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -9,10 +10,11 @@ namespace InvoiceDesk.Features.Delivery;
 
 public record DeliveryResult(bool Success, bool Transient, string Code, int? StatusCode = null, TimeSpan? RetryAfter = null);
 public interface IWebhookSender { Task<DeliveryResult> SendAsync(ExportDelivery delivery, CancellationToken ct); }
-public sealed class WebhookSender(HttpClient client, DestinationPolicy policy, WebhookOptions options, TimeProvider clock) : IWebhookSender
+public sealed class WebhookSender(HttpClient client, DestinationPolicy policy, WebhookOptions options, TimeProvider clock, DemoOptions? demo = null) : IWebhookSender
 {
     public async Task<DeliveryResult> SendAsync(ExportDelivery delivery, CancellationToken ct)
     {
+        if (demo?.Enabled == true) return new(false, false, "DemoRestricted");
         try
         {
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct); deadline.CancelAfter(TimeSpan.FromSeconds(20));

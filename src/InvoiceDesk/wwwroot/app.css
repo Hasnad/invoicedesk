@@ -1478,3 +1478,5 @@
 .review-grid > * { min-width: 0; }
 .purchase-order { overflow-wrap: anywhere; }
 .business-checks textarea { width: 100%; min-width: 0; resize: vertical; border: 1px solid #d6ddea; border-radius: 6px; padding: 10px 12px; font: inherit; color: var(--text); background: var(--surface); }
+.public-demo-banner { margin-bottom: 24px; }
+.public-demo-banner p { margin: 4px 0; }

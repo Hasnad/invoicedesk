@@ -1,4 +1,5 @@
 using InvoiceDesk.Data;
+using InvoiceDesk.Features.PublicDemo;
 using InvoiceDesk.Features.Invoices;
 using InvoiceDesk.Services;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +20,7 @@ public class ExtractionRetryPolicy
 
 // Each operation owns its context. SQLite write transactions serialize claims; the conditional
 // UPDATE and fresh token also fence a contender which observed an earlier candidate.
-public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtractor extractor, TimeProvider clock, ExtractionRetryPolicy retry, DataPaths paths)
+public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtractor extractor, TimeProvider clock, ExtractionRetryPolicy retry, DataPaths paths, DemoOptions? demo = null)
 {
     public static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
     public const int MaxAttempts = 4;
@@ -34,9 +35,11 @@ public class ExtractionQueue(IDbContextFactory<InvoiceDb> factory, IInvoiceExtra
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var now = Now;
         var query = db.Jobs.Where(j => (j.State == "Queued" && j.NextAttemptUtc <= now) || (j.State == "Processing" && j.LeaseExpiresUtc <= now));
+        if (demo?.Enabled == true && invoiceId is null) query = query.Where(j => j.ProviderKind == "Demo fixture" && db.DemoSessions.Any(s => s.Ready && s.ExpiresUtc > now && db.Invoices.Any(i => i.Id == j.InvoiceId && i.WorkspaceId == s.WorkspaceId)));
         if (invoiceId is not null) query = query.Where(j => j.InvoiceId == invoiceId);
         var job = await query.OrderBy(j => j.NextAttemptUtc).ThenBy(j => j.Id).FirstOrDefaultAsync(ct);
         if (job is null) return null;
+        if (demo?.Enabled == true && job.ProviderKind != "Demo fixture") return null;
         var lease = Token();
         var claimed = await db.Jobs.Where(j => j.Id == job.Id && j.LeaseToken == job.LeaseToken &&
             ((j.State == "Queued" && j.NextAttemptUtc <= now) || (j.State == "Processing" && j.LeaseExpiresUtc <= now)))

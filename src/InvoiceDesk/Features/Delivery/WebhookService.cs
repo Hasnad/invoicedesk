@@ -1,4 +1,5 @@
 using System.Text;
+using InvoiceDesk.Features.PublicDemo;
 using InvoiceDesk.Data;
 using InvoiceDesk.Features.Accounts;
 using InvoiceDesk.Features.Extraction;
@@ -9,7 +10,7 @@ namespace InvoiceDesk.Features.Delivery;
 
 public record DeliveryHistory(List<ExportDelivery> Deliveries, List<DeliveryAttempt> Attempts);
 public sealed class WebhookService(IDbContextFactory<InvoiceDb> factory, IWorkspaceAccess access, DestinationPolicy policy,
-    WebhookOptions options, DemoExtractor fixtures, TimeProvider clock)
+    WebhookOptions options, DemoExtractor fixtures, TimeProvider clock, DemoOptions? demo = null)
 {
     public async Task<List<WebhookDestination>> DestinationsAsync(CancellationToken ct = default)
     {
@@ -18,6 +19,7 @@ public sealed class WebhookService(IDbContextFactory<InvoiceDb> factory, IWorksp
     }
     public async Task AddDestinationAsync(string name, string url, string keyName, CancellationToken ct = default)
     {
+        (demo ?? new()).BlockExternal();
         var user = await access.RequireAsync(owner: true, ct: ct);
         if (name.Trim().Length is < 1 or > 80 || !options.HasKey(keyName)) throw new InvoiceException("Enter a name of 1–80 characters and a configured signing key alias.");
         var uri = policy.Validate(url); await policy.ResolveAsync(uri, ct);
@@ -27,6 +29,7 @@ public sealed class WebhookService(IDbContextFactory<InvoiceDb> factory, IWorksp
     }
     public async Task ToggleAsync(Guid id, string version, CancellationToken ct = default)
     {
+        (demo ?? new()).BlockExternal();
         var user = await access.RequireAsync(owner: true, ct: ct); await using var db = await factory.CreateDbContextAsync(ct);
         var destination = await db.Destinations.SingleOrDefaultAsync(d => d.Id == id && d.WorkspaceId == user.WorkspaceId, ct) ?? throw new InvoiceException("Destination not found.");
         if (destination.Version != version) throw new InvoiceException("Destination changed. Refresh before trying again.");
@@ -35,6 +38,7 @@ public sealed class WebhookService(IDbContextFactory<InvoiceDb> factory, IWorksp
     }
     public async Task<Guid> QueueAsync(Guid invoiceId, int revisionNumber, Guid destinationId, CancellationToken ct = default)
     {
+        (demo ?? new()).BlockExternal();
         var user = await access.RequireAsync(ct: ct); await using var db = await factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var invoice = await db.Invoices.SingleOrDefaultAsync(i => i.Id == invoiceId && i.WorkspaceId == user.WorkspaceId, ct) ?? throw new InvoiceException("Invoice not found.");
@@ -64,12 +68,14 @@ public sealed class WebhookService(IDbContextFactory<InvoiceDb> factory, IWorksp
     }
     public async Task<string> PayloadAsync(Guid id, CancellationToken ct = default)
     {
+        (demo ?? new()).BlockExternal();
         var user = await access.RequireAsync(ct: ct); await using var db = await factory.CreateDbContextAsync(ct);
         return await db.Deliveries.Where(d => d.Id == id && db.Invoices.Any(i => i.Id == d.InvoiceId && i.WorkspaceId == user.WorkspaceId))
             .Select(d => d.PayloadJson).SingleOrDefaultAsync(ct) ?? throw new InvoiceException("Delivery not found.");
     }
     public async Task RetryAsync(Guid deliveryId, CancellationToken ct = default)
     {
+        (demo ?? new()).BlockExternal();
         var user = await access.RequireAsync(ct: ct); await using var db = await factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var delivery = await db.Deliveries.SingleOrDefaultAsync(d => d.Id == deliveryId && db.Invoices.Any(i => i.Id == d.InvoiceId && i.WorkspaceId == user.WorkspaceId), ct) ?? throw new InvoiceException("Delivery not found.");

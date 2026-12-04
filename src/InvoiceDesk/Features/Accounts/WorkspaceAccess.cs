@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using InvoiceDesk.Features.PublicDemo;
 using InvoiceDesk.Data;
 using InvoiceDesk.Features.Invoices;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -9,13 +10,13 @@ using Microsoft.Extensions.Options;
 
 namespace InvoiceDesk.Features.Accounts;
 
-public record WorkspaceUser(string Id, Guid WorkspaceId, string Name, bool IsOwner, string WorkspaceName = "Local workspace");
+public record WorkspaceUser(string Id, Guid WorkspaceId, string Name, bool IsOwner, string WorkspaceName = "Local workspace", bool IsDemo = false, DateTime? DemoExpiresUtc = null);
 public interface IWorkspaceAccess
 {
     Task<WorkspaceUser> RequireAsync(bool owner = false, CancellationToken ct = default);
 }
 public sealed class WorkspaceAccess(AuthenticationStateProvider authentication, IHttpContextAccessor http,
-    IDbContextFactory<InvoiceDb> factory, IOptions<IdentityOptions> identity) : IWorkspaceAccess
+    IDbContextFactory<InvoiceDb> factory, IOptions<IdentityOptions> identity, DemoOptions demo, DemoSessions sessions) : IWorkspaceAccess
 {
     public async Task<WorkspaceUser> RequireAsync(bool owner = false, CancellationToken ct = default)
     {
@@ -23,6 +24,7 @@ public sealed class WorkspaceAccess(AuthenticationStateProvider authentication, 
         try { principal = (await authentication.GetAuthenticationStateAsync()).User; }
         catch (InvalidOperationException) when (http.HttpContext is not null) { principal = http.HttpContext.User; }
         if (principal.Identity?.IsAuthenticated != true) throw new InvoiceException("Sign in to access this workspace.");
+        if (demo.Enabled) return await sessions.RequireAsync(principal, owner, ct);
         await using var db = await factory.CreateDbContextAsync(ct);
         var id = principal.FindFirstValue(ClaimTypes.NameIdentifier);
         var user = await db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == id && u.Enabled, ct);
@@ -50,6 +52,7 @@ public sealed class WorkspaceAuthenticationState(ILoggerFactory logger, IService
     protected override async Task<bool> ValidateAuthenticationStateAsync(AuthenticationState state, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
+        if (scope.ServiceProvider.GetRequiredService<DemoOptions>().Enabled) return await scope.ServiceProvider.GetRequiredService<DemoSessions>().FindAsync(state.User, ct) is not null;
         var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<InvoiceDb>>();
         await using var db = await factory.CreateDbContextAsync(ct);
         var id = state.User.FindFirstValue(ClaimTypes.NameIdentifier);

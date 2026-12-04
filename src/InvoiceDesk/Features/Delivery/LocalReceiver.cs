@@ -9,6 +9,7 @@ public static class LocalReceiver
     public static async Task RunAsync(string[] args)
     {
         var builder = WebApplication.CreateBuilder(args.Where(a => a != "--receiver").ToArray());
+        if (builder.Configuration.GetValue<bool>("InvoiceDesk:Demo:Enabled")) throw new InvalidOperationException("Public demo cannot start an integration receiver.");
         if (!builder.Environment.IsDevelopment()) throw new InvalidOperationException("The sample receiver requires Development environment.");
         var options = builder.Configuration.GetSection("InvoiceDesk:Webhooks").Get<WebhookOptions>() ?? new();
         var token = builder.Configuration["InvoiceDesk:ReceiverToken"] ?? "";

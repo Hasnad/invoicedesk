@@ -1,8 +1,9 @@
 @page "/invoices"
 @inject InvoiceService Service
+@inject DemoOptions Demo
 @inject NavigationManager Nav
 <PageTitle>Invoices · InvoiceDesk</PageTitle>
-<div class="page-heading"><div><div class="eyebrow">INTAKE &amp; REVIEW</div><h1>Invoices <span class="title-count">@(invoices?.Count ?? 0)</span></h1><p>Your documents, review decisions, and exports in one place.</p></div><div class="actions"><a class="button secondary" href="/samples/northstar.pdf" download data-enhance-nav="false">↓ Download sample</a><button class="button primary" @onclick="() => upload = true">＋ Upload invoice</button></div></div>
+<div class="page-heading"><div><div class="eyebrow">INTAKE &amp; REVIEW</div><h1>Invoices <span class="title-count">@(invoices?.Count ?? 0)</span></h1><p>Your documents, review decisions, and exports in one place.</p></div><div class="actions"><a class="button secondary" href="/samples/northstar.pdf" download data-enhance-nav="false">↓ Download sample</a><button class="button primary" @onclick="() => upload = true">@(Demo.Enabled ? "＋ Add sample" : "＋ Upload invoice")</button></div></div>
 @if (invoices is null) { <div class="panel loading" role="status">Loading invoices…</div> }
 else
 {

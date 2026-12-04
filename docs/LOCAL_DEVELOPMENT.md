@@ -63,7 +63,7 @@ The managed workflow stores a synthetic approved-invoice receipt before acknowle
 
 Compose explicitly uses Development mode for the exact private receiver exception; all other destinations require configured HTTPS hosts and public DNS. Only documents whose source hash matches a packaged synthetic fixture can use this local destination. Native startup does not enable that exception. [Delivery protocol, security boundaries and verification](WEBHOOK_DELIVERY.md).
 
-Setup creates only the named `InvoiceDesk Synthetic Receiver v1` workflow and two named credentials, preserving existing workflows and user edits. If a managed workflow is unpublished, review and publish it in local n8n before retrying setup. Signing/header/database keys are generated in ignored `.env.local`; changing them is not an automatic credential rotation. Preserve that file with the volumes. Restricted public-demo behavior and deployment remain separate roadmap items.
+Setup creates only the named `InvoiceDesk Synthetic Receiver v1` workflow and two named credentials, preserving existing workflows and user edits. If a managed workflow is unpublished, review and publish it in local n8n before retrying setup. Signing/header/database keys are generated in ignored `.env.local`; changing them is not an automatic credential rotation. Preserve that file with the volumes. The separate [restricted demo profile](PUBLIC_DEMO.md) accepts only packaged samples and disables integrations; hosting still requires a chosen destination.
 
 
 ## Optional extraction provider

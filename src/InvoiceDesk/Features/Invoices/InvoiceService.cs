@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using InvoiceDesk.Features.PublicDemo;
 using System.Text.Json;
 using InvoiceDesk.Features.Purchasing;
 using InvoiceDesk.Features.Accounts;
@@ -14,8 +15,9 @@ namespace InvoiceDesk.Features.Invoices;
 public record UploadResult(Guid Id, bool Duplicate);
 public record InvoiceDetail(Invoice Invoice, InvoiceRevision Revision, List<ActivityEvent> Activity, List<InvoiceRevision> Revisions, List<CsvSnapshot> Exports, ExtractionJob? Job, List<ExtractionAttempt> Attempts);
 
-public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths paths, TimeProvider clock, ExtractionOptions options, IWorkspaceAccess access)
+public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths paths, TimeProvider clock, ExtractionOptions options, IWorkspaceAccess access, DemoOptions? demo = null)
 {
+    private readonly DemoOptions profile = demo ?? new();
     public const int UploadLimit = 10 * 1024 * 1024;
     private static void Event(InvoiceDb db, Invoice i, WorkspaceUser user, string action, string result) =>
         db.Activity.Add(new ActivityEvent { InvoiceId = i.Id, Revision = i.CurrentRevision, Actor = user.Name, Action = action, Result = result });
@@ -54,7 +56,19 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
         return new(invoice, invoice.Revisions.Single(x => x.Number == invoice.CurrentRevision), activities, invoice.Revisions, exports, job, attempts);
     }
 
-    public async Task<UploadResult> UploadAsync(Stream source, string filename, string contentType, CancellationToken ct = default, bool live = false)
+    public Task<UploadResult> UploadAsync(Stream source, string filename, string contentType, CancellationToken ct = default, bool live = false)
+    {
+        if (profile.Enabled) throw new InvoiceException("File uploads are disabled in the public demo. Choose a packaged sample.");
+        return IntakeAsync(source, filename, contentType, ct, live);
+    }
+    public async Task<UploadResult> ImportFixtureAsync(string filename, CancellationToken ct = default)
+    {
+        if (!profile.Enabled) throw new InvoiceException("Use normal document intake outside the public demo.");
+        var fixture = (await new DemoExtractor(paths).FixturesAsync(ct)).SingleOrDefault(f => f.File == filename) ?? throw new InvoiceException("Packaged sample not found.");
+        await using var source = File.OpenRead(Path.Combine(paths.Samples, fixture.File));
+        return await IntakeAsync(source, fixture.File, filename.EndsWith(".png") ? "image/png" : filename.EndsWith(".jpg") ? "image/jpeg" : "application/pdf", ct, false);
+    }
+    private async Task<UploadResult> IntakeAsync(Stream source, string filename, string contentType, CancellationToken ct, bool live)
     {
         var user = await access.RequireAsync(owner: live, ct: ct);
         if (live && !options.Ready) throw new InvoiceException("Live extraction is not configured. Use Demo mode or configure the server-side provider.");
@@ -70,14 +84,17 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
 
         var hash = Convert.ToHexStringLower(SHA256.HashData(bytes));
         await using var db = await factory.CreateDbContextAsync(ct);
+        await using var intake = profile.Enabled ? await db.Database.BeginTransactionAsync(ct) : null;
+        await profile.MutationAsync(db, user, clock, ct);
         var existing = await db.Invoices.SingleOrDefaultAsync(x => x.FileHash == hash && x.WorkspaceId == user.WorkspaceId, ct);
         if (existing is not null)
         {
             Event(db, existing, user, "Duplicate upload", "Opened the existing invoice; no new extraction.");
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(ct); if (intake is not null) await intake.CommitAsync(ct);
             return new(existing.Id, true);
         }
         ct.ThrowIfCancellationRequested();
+        if (profile.Enabled && await db.Invoices.CountAsync(i => i.WorkspaceId == user.WorkspaceId, ct) >= DemoOptions.MaxInvoices) throw new InvoiceException("Demo workspace permits eight packaged documents.");
         var invoice = new Invoice
         {
             WorkspaceId = user.WorkspaceId,
@@ -107,15 +124,17 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
             throw;
         }
         catch { File.Delete(path); throw; }
+        if (intake is not null) await intake.CommitAsync(ct);
         return new(invoice.Id, false);
     }
 
     public async Task<string> SaveAsync(Guid id, Draft input, string expectedVersion, bool approve, CancellationToken ct = default)
     {
         var user = await access.RequireAsync(ct: ct);
-        Money.RequireStorable(input);
+        profile.CheckDraft(input); Money.RequireStorable(input);
         await using var db = await factory.CreateDbContextAsync(ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await profile.MutationAsync(db, user, clock, ct);
         var invoice = await db.Invoices.Include(x => x.Revisions).ThenInclude(x => x.Lines).AsSingleQuery().SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == user.WorkspaceId, ct) ?? throw new InvoiceException("Invoice not found.");
         CheckVersion(invoice, expectedVersion);
         if (invoice.ExtractionState != "NeedsReview") throw new InvoiceException("Extraction is unfinished. Wait, or choose manual entry before editing or approving.");
@@ -159,10 +178,13 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
     {
         var user = await access.RequireAsync(ct: ct);
         await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await profile.MutationAsync(db, user, clock, ct);
         var invoice = await db.Invoices.Include(x => x.Revisions).ThenInclude(x => x.Lines).AsSingleQuery().SingleOrDefaultAsync(x => x.Id == id && x.WorkspaceId == user.WorkspaceId, ct) ?? throw new InvoiceException("Invoice not found.");
         CheckVersion(invoice, expectedVersion);
         var current = invoice.Revisions.Single(x => x.Number == invoice.CurrentRevision);
         if (current.State != "Approved") throw new InvoiceException("Only approved invoices can be reopened.");
+        if (profile.Enabled && invoice.Revisions.Count >= DemoOptions.MaxRevisions) throw new InvoiceException("Demo invoices permit six revisions.");
         invoice.CurrentRevision++;
         var revision = new InvoiceRevision { InvoiceId = id, Number = invoice.CurrentRevision };
         Draft.From(current).Apply(revision);
@@ -171,18 +193,21 @@ public class InvoiceService(IDbContextFactory<InvoiceDb> factory, DataPaths path
         Event(db, invoice, user, "Reopened for review", "New draft revision created; earlier approved snapshots remain unchanged.");
         try { await db.SaveChangesAsync(ct); }
         catch (DbUpdateConcurrencyException) { throw Stale(); }
+        await tx.CommitAsync(ct);
     }
 
     public async Task<string?> ExportAsync(Guid id, int revisionNumber, CancellationToken ct = default)
     {
         var user = await access.RequireAsync(ct: ct);
         await using var db = await factory.CreateDbContextAsync(ct);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await profile.MutationAsync(db, user, clock, ct);
         var revision = await db.Revisions.AsNoTracking().SingleOrDefaultAsync(x => x.InvoiceId == id && db.Invoices.Any(i => i.Id == x.InvoiceId && i.WorkspaceId == user.WorkspaceId) && x.Number == revisionNumber && x.State == "Approved", ct);
         if (revision is null) return null;
         var snapshot = await db.Exports.AsNoTracking().SingleAsync(x => x.RevisionId == revision.Id, ct);
         db.Activity.Add(new ActivityEvent { InvoiceId = id, Revision = revision.Number, Actor = user.Name, Action = "CSV downloaded", Result = "Immutable approved snapshot returned; no external delivery." });
         await db.SaveChangesAsync(ct);
-        return snapshot.Content;
+        await tx.CommitAsync(ct); return snapshot.Content;
     }
 
     private static void CheckVersion(Invoice invoice, string expected) { if (invoice.Version != expected) throw Stale(); }
