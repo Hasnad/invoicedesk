@@ -1,0 +1,84 @@
+{
+  "recordedUtc": "2026-12-04T03:27:51.549859+00:00",
+  "applicationSourceCommit": "f0e16e4dc7cf8d0119b059341eaf3dceb05eb0d3",
+  "profile": "Restricted synthetic demo; no provider/network integration",
+  "durationSeconds": 69.27,
+  "desktopViewport": [
+    1440,
+    900
+  ],
+  "mobileViewport": [
+    390,
+    844
+  ],
+  "videoSize": [
+    1440,
+    980
+  ],
+  "audio": "None; captions included in MP4 and WebVTT",
+  "captureNotes": "Desktop browser video with an added caption strip; mobile screenshot captured separately. No application DOM or business responses modified.",
+  "sha256": "bad7807ff3ddac096565eaae13fce6bcbfbc985ac3707eabf522965ecd8278c4",
+  "checks": [
+    "Started a private four-invoice workspace without credentials",
+    "Decoded the actual JPEG beside truthful fixture candidates",
+    "Blocked invalid arithmetic; saved correction survived a browser reload",
+    "Explicitly reviewed the business duplicate across PDF and JPEG sources",
+    "Approval locked revision 1 and created its immutable evidence",
+    "Downloaded the actual corrected CSV and confirmed stable revision bytes",
+    "Saving revision 2 preserved the exact revision-1 CSV bytes",
+    "Review fit 390px and supported keyboard focus",
+    "End visit revoked source access to the temporary workspace"
+  ],
+  "pageErrors": [],
+  "consoleErrors": [],
+  "chapters": [
+    {
+      "startSeconds": 0.8,
+      "caption": "A private, temporary workspace. Packaged synthetic invoices; no API keys."
+    },
+    {
+      "startSeconds": 5.12,
+      "caption": "The inbox shows persisted review states and validation issues."
+    },
+    {
+      "startSeconds": 11.88,
+      "caption": "Compare the source with simulated candidates. The document total is EUR 65.00."
+    },
+    {
+      "startSeconds": 19.97,
+      "caption": "Approval is blocked: 50.00 subtotal + 10.00 tax should equal EUR 60.00."
+    },
+    {
+      "startSeconds": 25.71,
+      "caption": "A human corrects the total and saves. Reload preserves the EUR 60.00 draft."
+    },
+    {
+      "startSeconds": 30.74,
+      "caption": "Same invoice, different source bytes: review the duplicate and explain the exception."
+    },
+    {
+      "startSeconds": 35.07,
+      "caption": "Approve the validated revision. Its fields and export snapshot are locked."
+    },
+    {
+      "startSeconds": 40.14,
+      "caption": "Download the actual CSV: EUR 60.00, matching the approved revision."
+    },
+    {
+      "startSeconds": 43.31,
+      "caption": "Reopening creates revision 2. The earlier approved record stays intact."
+    },
+    {
+      "startSeconds": 48.34,
+      "caption": "Revision history keeps the earlier CSV available; byte equality was verified."
+    },
+    {
+      "startSeconds": 53.39,
+      "caption": "Activity records review, approval, export and reopen actions."
+    },
+    {
+      "startSeconds": 63.47,
+      "caption": "End visit clears the workspace. Live AI and webhooks stayed disabled."
+    }
+  ]
+}

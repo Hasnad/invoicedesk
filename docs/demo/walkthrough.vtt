@@ -1,0 +1,37 @@
+WEBVTT
+
+00:00:00.800 --> 00:00:05.120
+A private, temporary workspace. Packaged synthetic invoices; no API keys.
+
+00:00:05.120 --> 00:00:11.880
+The inbox shows persisted review states and validation issues.
+
+00:00:11.880 --> 00:00:19.970
+Compare the source with simulated candidates. The document total is EUR 65.00.
+
+00:00:19.970 --> 00:00:25.710
+Approval is blocked: 50.00 subtotal + 10.00 tax should equal EUR 60.00.
+
+00:00:25.710 --> 00:00:30.740
+A human corrects the total and saves. Reload preserves the EUR 60.00 draft.
+
+00:00:30.740 --> 00:00:35.070
+Same invoice, different source bytes: review the duplicate and explain the exception.
+
+00:00:35.070 --> 00:00:40.140
+Approve the validated revision. Its fields and export snapshot are locked.
+
+00:00:40.140 --> 00:00:43.310
+Download the actual CSV: EUR 60.00, matching the approved revision.
+
+00:00:43.310 --> 00:00:48.340
+Reopening creates revision 2. The earlier approved record stays intact.
+
+00:00:48.340 --> 00:00:53.390
+Revision history keeps the earlier CSV available; byte equality was verified.
+
+00:00:53.390 --> 00:01:03.470
+Activity records review, approval, export and reopen actions.
+
+00:01:03.470 --> 00:01:09.160
+End visit clears the workspace. Live AI and webhooks stayed disabled.
