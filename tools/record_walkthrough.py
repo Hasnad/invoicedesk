@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory(prefix='invoicedesk-recording-') as temporary, 
         end = chapters[i+1]['startSeconds'] if i+1 < len(chapters) else duration
         vtt.append(f"{stamp(item['startSeconds'])} --> {stamp(end)}\n{item['caption']}\n")
         srt.append(f"{i+1}\n{stamp(item['startSeconds'], ',')} --> {stamp(end, ',')}\n{item['caption']}\n")
-    (OUT / 'walkthrough.vtt').write_text('\n'.join(vtt) + '\n')
+    (OUT / 'walkthrough.vtt').write_text('\n'.join(vtt).rstrip() + '\n')
     captions = Path(temporary) / 'captions.srt'; captions.write_text('\n'.join(srt) + '\n')
     target = OUT / 'invoicedesk-walkthrough.mp4'
     # Captions occupy an added strip below the unchanged browser frames.

@@ -1,6 +1,7 @@
 # InvoiceDesk — CV summary
 
-**InvoiceDesk | .NET 10, Blazor Server, EF Core, SQLite, Docker, n8n, PostgreSQL**  
+**InvoiceDesk | .NET 10, Blazor Server, EF Core, SQLite, Docker, n8n, PostgreSQL**
+
 [Source](https://github.com/Hasnad/invoicedesk) · [Recorded walkthrough](demo/invoicedesk-walkthrough.mp4)
 
 Built an invoice review application with validated PDF/image intake, purchase-order matching, versioned approvals and reliable export workflows.
